@@ -9,6 +9,7 @@ import 'package:arcadelingo/features/games/snake/snake_game.dart';
 import 'package:arcadelingo/features/games/snake/snake_run.dart';
 import 'package:arcadelingo/ui/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'peek_harness.dart';
@@ -94,6 +95,17 @@ Future<void> _catchKey(WidgetTester tester) async {
 
 void main() {
   for (final brightness in Brightness.values) {
+    testWidgets('змейка в повороте — ${brightness.name}', (tester) async {
+      await _pumpSnake(tester, brightness);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 220));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump(const Duration(milliseconds: 85));
+      await tester.pump(const Duration(milliseconds: 155));
+      await peek(tester, 'snake_${brightness.name}_corner');
+    });
+
     testWidgets('змейка — ${brightness.name}', (tester) async {
       await _pumpSnake(tester, brightness);
       await peek(tester, 'snake_${brightness.name}_ready');

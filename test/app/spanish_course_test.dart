@@ -27,12 +27,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/claw_actions.dart';
+import '../support/course_actions.dart';
 import '../support/sqlite_for_tests.dart';
 
 final _now = DateTime(2026, 11, 18, 10);
 final _today = StreakDay.of(_now);
-const _spanish = ValueKey('course.ru-es');
-const _english = ValueKey('course.ru-en');
 
 Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
@@ -126,8 +125,7 @@ void main() {
         await tester.pumpWidget(app(deck));
         await tester.pumpAndSettle();
         await _tap(tester, find.widgetWithText(ChoiceChip, 'C2'));
-        await _tap(tester, find.byKey(AppKeys.course));
-        await _tap(tester, find.byKey(_spanish));
+        await chooseCourse(tester, 'ru-es');
         expect(find.text('Уровень испанского'), findsOneWidget);
         expect(find.widgetWithText(ChoiceChip, 'A1'), findsOneWidget);
         expect(find.widgetWithText(ChoiceChip, 'A2'), findsOneWidget);
@@ -248,8 +246,7 @@ void main() {
         await tester.pumpWidget(app(reopened));
         await tester.pumpAndSettle();
         expect(find.text('Испанский · переводы на русский'), findsOneWidget);
-        await _tap(tester, find.byKey(AppKeys.course));
-        await _tap(tester, find.byKey(_english));
+        await chooseCourse(tester, 'ru-en');
         expect(find.text('Английский · переводы на русский'), findsOneWidget);
         expect(prefs.getString('leitner_state'), legacyState);
         expect(prefs.getString('streak_state'), legacyStreak);

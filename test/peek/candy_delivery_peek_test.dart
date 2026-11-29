@@ -1,6 +1,8 @@
 @Tags(['peek'])
 library;
 
+import 'dart:async';
+
 import 'package:arcadelingo/domain/candy_delivery/candy_orders.dart';
 import 'package:arcadelingo/domain/review/review_contract.dart';
 import 'package:arcadelingo/domain/review/study_course.dart';
@@ -32,6 +34,8 @@ void main() {
       tester.view.physicalSize = peekPhysicalSize;
       tester.view.devicePixelRatio = peekDevicePixelRatio;
       addTearDown(tester.view.reset);
+      final sensor = StreamController<double>.broadcast(sync: true);
+      addTearDown(sensor.close);
       await tester.pumpWidget(
         MaterialApp(
           theme: wordarcadeTheme(
@@ -49,6 +53,7 @@ void main() {
             course: course,
             level: level,
             seed: seed,
+            tilt: sensor.stream,
             onExit: () {},
           ),
         ),
@@ -63,6 +68,12 @@ void main() {
       await tester.pump();
       final prefix = 'candy_delivery_${brightness.name}';
       await peek(tester, '${prefix}_ready');
+      sensor.add(brightness == Brightness.light ? -.48 : .48);
+      await tester.pump(const Duration(milliseconds: 640));
+      await peek(tester, '${prefix}_tilt');
+      sensor.add(0);
+      // Return to the same point in the free pendulum cycle for the swipe.
+      await tester.pump(const Duration(milliseconds: 3816));
       await tester.pump(const Duration(milliseconds: 850));
       final field = tester.getRect(find.byType(CandyField));
       Offset at(double x, double y) =>

@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/claw_actions.dart';
+import '../support/course_actions.dart';
 import '../support/in_memory_stores.dart';
 import '../support/sqlite_for_tests.dart';
 
@@ -235,8 +236,7 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          await _tap(tester, find.byKey(AppKeys.course));
-          await _tap(tester, find.byKey(ValueKey('course.$courseId')));
+          await chooseCourse(tester, courseId);
           if (level == CefrLevel.c1) {
             expect(find.widgetWithText(ChoiceChip, 'C2'), findsNothing);
           }

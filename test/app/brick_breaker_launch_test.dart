@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/course_actions.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_stores.dart';
 
@@ -72,10 +73,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(AppKeys.course));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('course.en-es')));
-    await tester.pumpAndSettle();
+    await chooseCourse(tester, 'en-es');
     await tester.tap(find.widgetWithText(ChoiceChip, 'B1'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Арканоид'));

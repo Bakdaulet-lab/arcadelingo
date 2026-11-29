@@ -398,14 +398,17 @@ class _MatchThreeFieldState extends State<MatchThreeField>
           if (phase == MatchThreePhase.falling) {
             final delay = (MatchThreeRun.column(index) % 3) * .022;
             final p = _unit((t - delay) / (1 - delay));
-            final drop = Curves.easeInQuad.transform(_unit(p / .76));
+            final airborne = _unit(p / .76);
+            final drop = Curves.easeInQuad.transform(airborne);
             final landing = _unit((p - .76) / .24);
-            final recoil = sin(landing * pi);
+            final recoil = sin(pi * landing) * (1 - landing);
+            final stretch =
+                sin(pi * airborne) * min(travel.rows.abs(), 3) * .023;
             return Transform.translate(
               offset: delta * (1 - drop) - Offset(0, step * .039 * recoil),
               child: Transform.scale(
-                scaleX: 1 + .075 * recoil,
-                scaleY: 1 - .085 * recoil,
+                scaleX: 1 + .13 * recoil - stretch * .6,
+                scaleY: 1 - .15 * recoil + stretch,
                 alignment: Alignment.bottomCenter,
                 child: child,
               ),
@@ -419,9 +422,17 @@ class _MatchThreeFieldState extends State<MatchThreeField>
                   : _handoff > 0
                   ? Curves.easeOutQuad
                   : Curves.easeInOutCubic;
+          final fraction = curve.transform(t);
+          // The two jewels take opposite sides of the crossing. The arc
+          // starts at zero even when a drag hands off part-way through a swap.
+          final arc = sin(pi * fraction) * remaining;
+          final normal = Offset(-delta.dy, delta.dx);
           return Transform.translate(
-            offset: delta * (remaining * (1 - curve.transform(t))),
-            child: child,
+            offset: delta * (remaining * (1 - fraction)) + normal * (.12 * arc),
+            child: Transform.rotate(
+              angle: (travel.columns + travel.rows).sign * .095 * arc,
+              child: child,
+            ),
           );
         },
       );

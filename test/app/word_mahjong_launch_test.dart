@@ -1,6 +1,5 @@
 import 'package:arcadelingo/app/app.dart';
 import 'package:arcadelingo/app/app_ports.dart';
-import 'package:arcadelingo/app/app_views.dart';
 import 'package:arcadelingo/app/courses.dart';
 import 'package:arcadelingo/app/learning_views.dart';
 import 'package:arcadelingo/data/challenges/challenge_prefs_store.dart';
@@ -13,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/course_actions.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_stores.dart';
 
@@ -85,8 +85,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await _tap(tester, find.byKey(AppKeys.course));
-      await _tap(tester, find.byKey(const ValueKey('course.en-es')));
+      await chooseCourse(tester, 'en-es');
       await _tap(tester, find.widgetWithText(ChoiceChip, 'B1'));
       await _tap(tester, find.text('Маджонг со словами'));
       await _tap(tester, find.byKey(const Key('app.learn')));

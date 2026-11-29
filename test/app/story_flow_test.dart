@@ -13,6 +13,7 @@ import 'package:arcadelingo/features/games/word_mahjong/word_mahjong_field.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/course_actions.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_stores.dart';
 
@@ -62,8 +63,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await _tap(tester, find.byKey(AppKeys.course));
-      await _tap(tester, find.byKey(ValueKey('course.${course.id}')));
+      await chooseCourse(tester, course.id);
       await _tap(tester, find.text('B1'));
       await _tap(tester, find.byKey(AppKeys.stories));
       final picker = tester.widget<SituationStoriesScreen>(

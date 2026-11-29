@@ -83,7 +83,7 @@ void main() {
       await peek(tester, 'localized_home_$tag');
       await _tap(tester, find.byKey(AppKeys.course));
       await peek(tester, 'localized_course_$tag');
-      Navigator.of(tester.element(find.byType(SimpleDialog))).pop();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await _tap(tester, find.byKey(AppKeys.settings));
       await peek(tester, 'localized_settings_$tag');

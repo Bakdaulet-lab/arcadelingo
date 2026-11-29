@@ -23,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/claw_actions.dart';
+import '../support/course_actions.dart';
 import '../support/fake_reminders.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_stores.dart';
@@ -43,8 +44,6 @@ const _pez = ReviewItem(
 final _now = DateTime(2026, 11, 18, 10);
 const _spanishLanguage = ValueKey('settings.language.es');
 const _englishLanguage = ValueKey('settings.language.en');
-const _spanishCourse = ValueKey('course.ru-es');
-const _englishCourse = ValueKey('course.ru-en');
 
 Future<SharedPreferences> _preferences(
   String locale, {
@@ -128,7 +127,7 @@ void main() {
     await _tap(tester, find.byTooltip('Atrás'));
 
     expect(find.text('Inglés · traducciones al ruso'), findsOneWidget);
-    await _choose(tester, AppKeys.course, _spanishCourse);
+    await chooseCourse(tester, 'ru-es');
     expect(find.text('Español · traducciones al ruso'), findsOneWidget);
     expect(find.text('Nivel de español'), findsOneWidget);
     await _tap(tester, find.byKey(AppKeys.learn));
@@ -154,9 +153,9 @@ void main() {
       contains('"courseId":"ru-es"'),
     );
 
-    await _choose(tester, AppKeys.course, _englishCourse);
+    await chooseCourse(tester, 'ru-en');
     expect(find.text('Nivel de inglés'), findsOneWidget);
-    await _choose(tester, AppKeys.course, _spanishCourse);
+    await chooseCourse(tester, 'ru-es');
     await _tap(tester, find.byKey(AppKeys.settings));
     await _choose(tester, SettingsKeys.language, _englishLanguage);
     await _tap(tester, find.byTooltip('Back'));

@@ -94,7 +94,11 @@ void main() {
     expect(restored.courseLevels, {'ru-es': CefrLevel.b2});
     final wrongTypes = ok(
       decodeSettings(
-        jsonEncode({...legacy, 'recentCourseIds': {}, 'courseLevels': []}),
+        jsonEncode({
+          ...legacy,
+          'recentCourseIds': <String, Object?>{},
+          'courseLevels': <Object?>[],
+        }),
       ),
     );
     expect(wrongTypes, ok(decodeSettings(jsonEncode(legacy))));

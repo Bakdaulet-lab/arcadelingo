@@ -132,11 +132,8 @@ class _NinjaSlashGameState extends State<NinjaSlashGame>
   /// Сколько пути прошёл палец с начала жеста.
   double _travelled = 0;
 
-  /// Точки текущего жеста в координатах поля, с отметками по часам полёта.
+  /// Точки жеста до и после контакта в общей временной шкале [_trailNow].
   final List<TrailPoint> _gesture = [];
-
-  /// След реза: точки жеста, замороженные в момент реза.
-  List<TrailPoint> _trail = const [];
 
   /// Направление реза в радианах — по нему делится круг на половинки.
   double _sliceAngle = 0;
@@ -151,7 +148,7 @@ class _NinjaSlashGameState extends State<NinjaSlashGame>
   /// [_decorRandom], заново на каждой волне.
   List<double> _spins = const [];
 
-  /// Часы полёта в момент реза: от них дожигает замороженный след.
+  /// Часы полёта в момент реза. От них след продолжает отсчитывать время.
   Duration _sliceElapsed = Duration.zero;
 
   /// Скорость полёта разрезанного объекта в момент реза — её наследуют
@@ -310,22 +307,27 @@ class _NinjaSlashGameState extends State<NinjaSlashGame>
   /// Расстояние до отрезка, а не до точки: быстрый свайп даёт точки реже,
   /// чем диаметр объекта, и проверка «точка в круге» пропускала бы объект
   /// насквозь.
-  void _onPointerMove(PointerMoveEvent event) {
+  void _onPointerMove(PointerEvent event) {
     if (event.pointer != _bladePointer) return;
     final from = _last;
     if (from == null) return;
     final to = event.localPosition;
+    if (from == to) return;
     _travelled += (to - from).distance;
     _last = to;
     // На паузе жест не принимается: окно бывает интерактивным и без фокуса
     // (split-screen, системный диалог, баннер звонка). Принятый здесь рез
     // перезапустил бы контроллеры и снял бы паузу де-факто.
     if (_paused || _windingUp) return;
-    if (_run.phase != NinjaPhase.flying) return;
-    // Живой след: точка с отметкой по часам полёта. До реза он просто
-    // рисуется за пальцем, в момент реза замораживается.
-    _gesture.add((at: to, stamp: _elapsed));
+    // Only the finger that cut the object can finish the stroke. It still
+    // paints during the reveal, but cannot start another answer.
+    if (_run.phase != NinjaPhase.flying &&
+        !(_run.phase == NinjaPhase.reveal && _run.slicedIndex != null)) {
+      return;
+    }
+    _gesture.add((at: to, stamp: _trailNow));
     if (_gesture.length > trailPoints) _gesture.removeAt(0);
+    if (_run.phase != NinjaPhase.flying) return;
     if (!swipeCounts(_travelled)) return;
     final layout = _wordLayout;
     if (layout == null ||
@@ -380,7 +382,6 @@ class _NinjaSlashGameState extends State<NinjaSlashGame>
   }) {
     if (!_run.slice(target, _elapsed, untimed: untimed)) return;
     _flight.stop();
-    _trail = List.of(_gesture);
     _sliceElapsed = _elapsed;
     _sliceAngle = angle;
     _sliceVelocity = velocity;
@@ -529,8 +530,7 @@ class _NinjaSlashGameState extends State<NinjaSlashGame>
       (_revealLived.inMicroseconds / sliceLife.inMicroseconds).clamp(0.0, 1.0);
 
   /// Часы следа. В полёте — часы полёта; после реза — они же, замороженные
-  /// в момент реза, плюс прожитое подсветки. Так замороженный след догасает
-  /// по тем же часам, что и живой, и точка, оставленная за 250 мс до реза,
+  /// в момент реза, плюс прожитое подсветки. Точка, оставленная за 250 мс до реза,
   /// исчезает через 50 мс после него, а не через 300.
   Duration get _trailNow =>
       _run.phase == NinjaPhase.reveal ? _sliceElapsed + _revealLived : _elapsed;
@@ -695,26 +695,21 @@ class _NinjaSlashGameState extends State<NinjaSlashGame>
     required double shake,
   }) {
     final missed = revealing && _run.verdict != Verdict.correct;
-    // Доля жизни украшений реза. Половинки, искры и прирост есть только на
-    // верном резе, а там подсветка и есть 300 мс — своих часов им не нужно.
-    // Следу нужны: он живёт и на промахе, и считает время сам (`_trailNow`).
     final phase = _slicePhase;
     final t = _flight.value;
     // Половинки — только верному резу и только 300 мс. Промах — стоп-кадр:
     // разрезанный неверный стоит целым и помеченным все 800 мс, чтобы «что
     // я разрезал» читалось, а не улетало из-под взгляда.
     final sliced =
-        juicy && revealing && phase < 1 && _run.verdict == Verdict.correct
+        juicy && revealing && _run.verdict == Verdict.correct
             ? _run.slicedIndex
             : null;
-    // След: в полёте — живой жест, после реза — замороженный; после
-    // таймаута резать было нечего, и следа нет. Что от него осталось, решают
-    // часы, а не фаза.
-    final trailSource = revealing ? _trail : _gesture;
+    // At least two recent samples are needed to paint a ribbon.
     final trailShown =
         juicy &&
         (!revealing || _run.slicedIndex != null) &&
-        trailAlive(trailSource, _trailNow).length > 1;
+        _gesture.length > 1 &&
+        _trailNow - _gesture[_gesture.length - 2].stamp < trailLife;
     // Вспышка — факт удара, не награда: есть и на промахе, цветом вердикта.
     final flashShown =
         juicy && revealing && _run.slicedIndex != null && _ringPhase < 1;
@@ -740,7 +735,10 @@ class _NinjaSlashGameState extends State<NinjaSlashGame>
               behavior: HitTestBehavior.opaque,
               onPointerDown: _onPointerDown,
               onPointerMove: _onPointerMove,
-              onPointerUp: _endPointer,
+              onPointerUp: (event) {
+                _onPointerMove(event);
+                _endPointer(event);
+              },
               onPointerCancel: _endPointer,
               child: Stack(
                 fit: StackFit.expand,
@@ -795,7 +793,7 @@ class _NinjaSlashGameState extends State<NinjaSlashGame>
                   if (trailShown)
                     BladeTrail(
                       key: NinjaKeys.trail,
-                      points: trailSource,
+                      points: _gesture,
                       now: _trailNow,
                       tint: missed ? scheme.error : scheme.primary,
                     ),
@@ -819,7 +817,7 @@ class _NinjaSlashGameState extends State<NinjaSlashGame>
                       progress: grazePhase,
                       color: scheme.outline,
                     ),
-                  if (sliced != null && _sparks.isNotEmpty)
+                  if (sliced != null && phase < 1 && _sparks.isNotEmpty)
                     SparkBurst(
                       key: NinjaKeys.sparks,
                       origin: _slicePoint,

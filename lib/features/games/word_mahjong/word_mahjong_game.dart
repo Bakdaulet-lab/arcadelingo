@@ -54,9 +54,14 @@ class WordMahjongGame extends StatefulWidget {
   State<WordMahjongGame> createState() => _WordMahjongGameState();
 }
 
-class _WordMahjongGameState extends State<WordMahjongGame> {
+class _WordMahjongGameState extends State<WordMahjongGame>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final _random = Random(widget.seed);
-  final _reading = Stopwatch();
+  final _reading = WidgetsBinding.instance.samplingClock.stopwatch();
+  late final AnimationController _dealTransition;
+  late bool _foreground;
+  bool _visible = false;
+  bool get _active => _foreground && _visible;
   final _scroll = ScrollController();
   final _firstMistakes = <ReviewItem, String>{};
   final _hints = <ReviewItem>{};
@@ -67,7 +72,6 @@ class _WordMahjongGameState extends State<WordMahjongGame> {
   Word? _matched;
   int _pickCount = 0;
   MahjongPair? _highlight;
-  Timer? _advance;
   var _score = 0;
   var _correct = 0;
   var _combo = 0;
@@ -78,7 +82,51 @@ class _WordMahjongGameState extends State<WordMahjongGame> {
   @override
   void initState() {
     super.initState();
+    _dealTransition = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 210),
+      animationBehavior: AnimationBehavior.preserve,
+    )..addListener(_onTransition);
+    WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _deal();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _visible =
+        TickerMode.of(context) && (ModalRoute.isCurrentOf(context) ?? true);
+    _syncClocks();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _syncClocks();
+  }
+
+  void _syncClocks() {
+    if (!_active) {
+      if (_reading.isRunning || _dealTransition.isAnimating) {
+        unawaited(widget.speech.stop());
+      }
+      _reading.stop();
+      _dealTransition.stop(canceled: false);
+    } else if (_board case final board?) {
+      if (!board.isCleared) {
+        _reading.start();
+      } else if (!_dealTransition.isAnimating) {
+        _dealTransition.forward();
+      }
+    }
+  }
+
+  void _onTransition() {
+    if (_active && _dealTransition.value == 1 && _board?.isCleared == true) {
+      setState(_deal);
+    }
   }
 
   void _deal() {
@@ -88,14 +136,17 @@ class _WordMahjongGameState extends State<WordMahjongGame> {
     _mismatch = null;
     _matched = null;
     _highlight = null;
-    _reading.reset();
-    if (_board != null) _reading.start();
+    _reading
+      ..stop()
+      ..reset();
+    if (_active && _board != null) _reading.start();
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   @override
   void dispose() {
-    _advance?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _dealTransition.dispose();
     _reading.stop();
     _scroll.dispose();
     unawaited(widget.speech.stop());
@@ -104,7 +155,7 @@ class _WordMahjongGameState extends State<WordMahjongGame> {
 
   void _pick(MahjongTile tile) {
     final board = _board;
-    if (board == null || !board.isFree(tile)) return;
+    if (!_active || board == null || !board.isFree(tile)) return;
     final selected = _selected;
     if (!tile.isTranslation && selected != tile) {
       unawaited(widget.speech.speak(tile.label));
@@ -138,6 +189,7 @@ class _WordMahjongGameState extends State<WordMahjongGame> {
       }
     });
     if (!board.isCleared) return;
+    _reading.stop();
     if (widget.session.isFinished) {
       _footer = widget.summaryFooter?.call();
       _record = widget.onRoundScore?.call(_score);
@@ -147,10 +199,7 @@ class _WordMahjongGameState extends State<WordMahjongGame> {
     if (MediaQuery.disableAnimationsOf(context)) {
       setState(_deal);
     } else {
-      _advance = Timer(
-        const Duration(milliseconds: 210),
-        () => setState(_deal),
-      );
+      _dealTransition.forward(from: 0);
     }
   }
 
@@ -179,7 +228,7 @@ class _WordMahjongGameState extends State<WordMahjongGame> {
 
   void _showHint() {
     final hint = _board?.hint;
-    if (hint == null) return;
+    if (!_active || hint == null) return;
     setState(() {
       _hints.add(hint.word.item);
       _matched = null;
@@ -256,6 +305,10 @@ class _WordMahjongGameState extends State<WordMahjongGame> {
                 key: WordMahjongKeys.field,
                 board: board,
                 enabled: !board.isCleared,
+                closingPair:
+                    board.isCleared && _matched != null
+                        ? (wordId: _matched!.id, progress: _dealTransition)
+                        : null,
                 wordLanguage: course?.studyLanguage,
                 translationLanguage: course?.translationLanguage,
                 selected: _selected,

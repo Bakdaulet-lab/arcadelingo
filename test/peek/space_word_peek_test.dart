@@ -16,6 +16,7 @@ import '../support/fake_review_session.dart';
 import 'peek_harness.dart';
 
 void main() {
+  const endless = bool.fromEnvironment('SPACE_WORD_ENDLESS');
   const words = [
     Word(id: 'luna', text: 'luna', translation: 'луна'),
     Word(id: 'sol', text: 'sol', translation: 'солнце'),
@@ -44,6 +45,7 @@ void main() {
             ...GlobalMaterialLocalizations.delegates,
           ],
           home: SpaceWordGame(
+            continuous: endless,
             session: FakeReviewSession([
               for (final word in words) ReviewItem(word: word),
             ]),
@@ -64,7 +66,8 @@ void main() {
         () => precacheImage(ExactAssetImage(path, bundle: rootBundle), context),
       );
       await tester.pump();
-      final prefix = 'space_word_${brightness.name}';
+      final prefix =
+          'space_word_${endless ? 'endless_' : ''}${brightness.name}';
       await peek(tester, '${prefix}_ready');
       await tester.tap(find.byKey(SpaceWordKeys.start));
       await tester.pump();

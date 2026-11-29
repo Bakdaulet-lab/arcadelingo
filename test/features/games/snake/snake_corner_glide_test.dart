@@ -16,7 +16,7 @@ void main() {
     final run = SnakeRun(
       LeitnerReviewSession.start(
         cards: {},
-        items: [ReviewItem(word: word)],
+        items: const [ReviewItem(word: word)],
         target: 1,
         now: () => DateTime.utc(2026),
         onCardsChanged: (_) {},

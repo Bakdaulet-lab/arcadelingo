@@ -1,6 +1,5 @@
 import 'package:arcadelingo/app/app.dart';
 import 'package:arcadelingo/app/app_ports.dart';
-import 'package:arcadelingo/app/app_views.dart';
 import 'package:arcadelingo/app/courses.dart';
 import 'package:arcadelingo/data/daily_word/daily_word_prefs_store.dart';
 import 'package:arcadelingo/data/settings/settings_prefs_store.dart';
@@ -11,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/course_actions.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_stores.dart';
 
@@ -95,8 +95,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await _tap(tester, find.byKey(AppKeys.course));
-      await _tap(tester, find.byKey(ValueKey('course.${course.id}')));
+      await chooseCourse(tester, course.id);
       await _tap(tester, find.text('B1'));
       await _tap(tester, find.byKey(_open));
       final beach = find.textContaining('пляж').evaluate().isNotEmpty;

@@ -17,6 +17,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/course_actions.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_stores.dart';
 import 'peek_harness.dart';
@@ -99,12 +100,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await _tap(tester, find.byKey(AppKeys.course));
-      await tester.ensureVisible(find.byKey(const ValueKey('course.kk-de')));
+      await openCourseCatalogue(tester, 'ru');
+      await tester.ensureVisible(find.byKey(const ValueKey('course.ru-de')));
       await tester.pumpAndSettle();
       await peek(tester, 'german_courses_picker_${theme.name}');
 
-      await _tap(tester, find.byKey(const ValueKey('course.ru-de')));
+      await applyCourse(tester, 'ru-de');
       await peek(tester, 'german_courses_home_${theme.name}');
 
       await _tap(tester, find.text('Автомат с клешнёй'));

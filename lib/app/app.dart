@@ -21,6 +21,7 @@ import 'package:arcadelingo/app/app_ports.dart';
 import 'package:arcadelingo/app/app_views.dart';
 import 'package:arcadelingo/app/attribution_view.dart';
 import 'package:arcadelingo/app/confused_words_view.dart';
+import 'package:arcadelingo/app/course_picker.dart';
 import 'package:arcadelingo/app/courses.dart';
 import 'package:arcadelingo/app/daily_word_route.dart';
 import 'package:arcadelingo/app/dictionary_view.dart';
@@ -106,6 +107,10 @@ class WordarcadeApp extends StatefulWidget {
 class _WordarcadeAppState extends State<WordarcadeApp>
     with WidgetsBindingObserver {
   late AppSettings _preferences = _readPreferences();
+  Future<void> _courseWrite = Future.value();
+  // Deck contents stay fixed between loads. Personal words can change at any
+  // time and are checked separately for levels missing from the built-in deck.
+  final _seedLevels = Expando<Set<CefrLevel>>();
 
   AppSettings _readPreferences() => switch (widget.ports.settings?.load()) {
     Ok(:final value) => value,
@@ -146,12 +151,18 @@ class _WordarcadeAppState extends State<WordarcadeApp>
     if (mounted) setState(() => _preferences = _readPreferences());
   }
 
-  Future<bool> _saveCourse(StudyCourse course) async {
-    final store = widget.ports.settings;
-    final next = _readPreferences().copyWith(courseId: course.id);
-    if (store != null && !await store.save(next)) return false;
-    if (mounted) setState(() => _preferences = next);
-    return true;
+  Future<bool> _saveCourse(StudyCourse course, CefrLevel level) {
+    final result = _courseWrite.then((_) async {
+      if (!mounted) return false;
+      final store = widget.ports.settings;
+      final current = store == null ? _preferences : _readPreferences();
+      final next = current.selectCourseLevel(course.id, level);
+      if (store != null && !await store.save(next)) return false;
+      if (mounted) setState(() => _preferences = next);
+      return true;
+    });
+    _courseWrite = result.then<void>((_) {});
+    return result;
   }
 
   @override
@@ -211,6 +222,24 @@ class _WordarcadeAppState extends State<WordarcadeApp>
             StudyCourse.englishFromRussian,
             for (final extra in extras) extra.course,
           ],
+          levelsFor: (course) {
+            final extra =
+                extras.where((d) => d.course.id == course.id).firstOrNull;
+            final items = extra?.items ?? value;
+            final custom =
+                extra == null ? widget.ports.customWords : extra.customWords;
+            final available =
+                _seedLevels[items] ??= {
+                  for (final item in items) item.word.level,
+                };
+            return [
+              for (final level in CefrLevel.values)
+                if (available.contains(level) ||
+                    (custom?.load(level).isNotEmpty ?? false))
+                  level,
+            ];
+          },
+          preferences: _preferences,
           saveCourse: _saveCourse,
           onPreferencesChanged: _reloadPreferences,
           interfaceLanguage: language,
@@ -231,6 +260,8 @@ class HomeScreen extends StatefulWidget {
     required this.games,
     this.course = StudyCourse.englishFromRussian,
     this.courses = const [StudyCourse.englishFromRussian],
+    this.levelsFor,
+    this.preferences = AppSettings.defaults,
     this.saveCourse,
     this.onPreferencesChanged,
     this.interfaceLanguage = InterfaceLanguage.russian,
@@ -249,7 +280,9 @@ class HomeScreen extends StatefulWidget {
 
   final StudyCourse course;
   final List<StudyCourse> courses;
-  final Future<bool> Function(StudyCourse)? saveCourse;
+  final List<CefrLevel> Function(StudyCourse)? levelsFor;
+  final AppSettings preferences;
+  final Future<bool> Function(StudyCourse, CefrLevel)? saveCourse;
   final VoidCallback? onPreferencesChanged;
   final InterfaceLanguage interfaceLanguage;
   final InterfaceLanguage Function(InterfaceLanguage)? resolveLanguage;
@@ -304,12 +337,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ];
   }
 
+  Future<void>? _pendingLevel;
+  int _levelChange = 0;
+
   void _selectLevel(CefrLevel level) {
     if (level == _selectedLevel) return;
+    final revision = ++_levelChange;
+    final course = widget.course;
     setState(() {
       _selectedLevel = level;
       _loadStories();
     });
+    final save = widget.saveCourse;
+    if (save != null) {
+      _pendingLevel = save(course, level).then((saved) {
+        if (!mounted || revision != _levelChange) return;
+        _pendingLevel = null;
+        if (saved || widget.course.id != course.id) return;
+        setState(_restoreLevel);
+        _showCourseSaveError();
+      });
+    }
   }
 
   List<Word> _dictionaryVocabulary(CefrLevel level) => [
@@ -621,26 +669,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_selectingCourse) return;
     _selectingCourse = true;
     try {
-      final strings = context.strings;
-      final selected = await showArcadeChoice<StudyCourse>(
+      if (_pendingLevel != null) await _pendingLevel;
+      if (!mounted) return;
+      final selected = await showCoursePicker(
         context,
-        title: strings.chooseCourse,
-        choices: widget.courses,
-        selected: widget.course,
-        label: strings.courseName,
-        optionKey: (course) => ValueKey('course.${course.id}'),
+        current: widget.course,
+        currentLevel: _selectedLevel,
+        courses: widget.courses,
+        recentIds: widget.preferences.recentCourseIds,
+        levelsFor: widget.levelsFor ?? (_) => _availableLevels,
+        lastLevelFor: (course) => widget.preferences.courseLevels[course.id],
       );
       if (!mounted || selected == null) return;
-      final saved = await widget.saveCourse!(selected);
-      if (!saved && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.strings.settingsSaveFailed)),
-        );
+      final saved = await widget.saveCourse!(selected.course, selected.level);
+      if (!mounted) return;
+      if (!saved) {
+        _showCourseSaveError();
+      } else if (widget.course.id == selected.course.id &&
+          _selectedLevel != selected.level) {
+        setState(() {
+          _selectedLevel = selected.level;
+          _loadStories();
+        });
       }
     } finally {
       _selectingCourse = false;
     }
   }
+
+  void _showCourseSaveError() => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(context.strings.settingsSaveFailed)));
 
   /// Тап «Источники»: показать содержимое `assets/ATTRIBUTION.md`.
   ///
@@ -805,7 +864,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   ///
   /// Экрана нет, если хост не дал стор настроек: тесты, которые о них не
   /// знают, кнопку не увидят вовсе.
-  void _openSettings() {
+  Future<void> _openSettings() async {
+    if (_pendingLevel != null) await _pendingLevel;
+    if (!mounted) return;
     final store = widget.ports.settings;
     if (store == null) {
       return;
@@ -918,7 +979,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _selectFirstAvailableLevel();
+    _restoreLevel();
     _refreshRitual();
     // «Открыл приложение» — здесь, а не в `main.dart`: оттуда событие не
     // увидел бы ни один тест, а проводку без приборов проверять нечем.
@@ -944,12 +1005,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   List<CefrLevel> get _availableLevels {
-    final available = widget.items.map((item) => item.word.level).toSet();
+    final levelsFor = widget.levelsFor;
+    if (levelsFor != null) return levelsFor(widget.course);
+    final available = {for (final item in widget.items) item.word.level};
     return CefrLevel.values.where(available.contains).toList();
   }
 
-  void _selectFirstAvailableLevel() {
-    _selectedLevel = _availableLevels.firstOrNull ?? CefrLevel.a1;
+  void _restoreLevel() {
+    final levels = _availableLevels;
+    final saved = widget.preferences.courseLevels[widget.course.id];
+    _selectedLevel =
+        saved != null && levels.contains(saved)
+            ? saved
+            : levels.firstOrNull ?? CefrLevel.a1;
     _loadStories();
   }
 
@@ -957,7 +1025,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didUpdateWidget(HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.course.id != widget.course.id) {
-      _selectFirstAvailableLevel();
+      _restoreLevel();
       _stateFailure = null;
       _week = null;
       _refreshRitual();

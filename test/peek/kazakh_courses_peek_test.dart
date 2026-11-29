@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/course_actions.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_stores.dart';
 import 'peek_harness.dart';
@@ -94,9 +95,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await _tap(tester, find.byKey(AppKeys.course));
+      await openCourseCatalogue(tester, 'kk');
       await peek(tester, 'kazakh_course_picker_${theme.name}');
-      await _tap(tester, find.byKey(const ValueKey('course.kk-ru')));
+      await applyCourse(tester, 'kk-ru');
       await _tap(tester, find.text('Space Word'));
       await _tap(tester, find.byKey(AppKeys.play));
 

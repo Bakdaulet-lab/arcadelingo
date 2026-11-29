@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/course_actions.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_stores.dart';
 
@@ -94,8 +95,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await _tap(tester, find.byKey(AppKeys.course));
-    await _tap(tester, find.byKey(const ValueKey('course.ru-es')));
+    await chooseCourse(tester, 'ru-es');
     await _tap(tester, find.text('Падающие слова'));
 
     final play = find.byKey(AppKeys.play);
@@ -164,8 +164,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
     }
-    await _tap(tester, find.byKey(AppKeys.course));
-    await _tap(tester, find.byKey(const ValueKey('course.ru-en')));
+    await chooseCourse(tester, 'ru-en');
     await _tap(tester, find.byKey(AppKeys.progress));
     await _tap(tester, find.text('Личный словарь'));
     await _tap(tester, find.text('Слова, которые я путаю'));

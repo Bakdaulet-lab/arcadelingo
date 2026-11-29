@@ -28,10 +28,10 @@ extension SpaceWordStrings on AppStrings {
   String get spaceFire =>
       _text(en: 'Fire', ru: 'Огонь', es: 'Disparar', kk: 'Ату');
   String get spaceDrag => _text(
-    en: 'Drag to fly. Keep holding to fire.',
-    ru: 'Веди пальцем по полю. Удерживай для стрельбы.',
-    es: 'Arrastra para pilotar. Mantén el dedo en la pantalla para disparar.',
-    kk: 'Кемені жылжыту үшін саусағыңды сырғыт. Ату үшін басып тұр.',
+    en: 'Drag to fly. Hold Fire to shoot.',
+    ru: 'Веди корабль пальцем. Для стрельбы удерживай «Огонь».',
+    es: 'Arrastra para pilotar. Mantén pulsado «Disparar» para abrir fuego.',
+    kk: 'Кемені саусағыңмен жүргіз. Ату үшін «Ату» түймесін басып тұр.',
   );
   String get spaceKeys => _text(
     en: 'Move with WASD or the arrow keys. Fire with Space.',

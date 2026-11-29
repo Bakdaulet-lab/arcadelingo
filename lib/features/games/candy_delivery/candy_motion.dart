@@ -7,6 +7,32 @@ class CandyPose {
   final Offset velocity;
 }
 
+/// The spring filters sensor jitter and provides a real angular velocity when
+/// the rope is cut between samples. The exact solution is frame-rate independent.
+class CandySteering {
+  double _amount = 0;
+  double _velocity = 0;
+  double _target = 0;
+
+  void tilt(double gravityX) {
+    if (!gravityX.isFinite) return;
+    // Ignore a resting hand's tremor. A comfortable 25° roll reaches an edge.
+    _target = gravityX.sign * ((gravityX.abs() - .04) / .38).clamp(0.0, 1.0);
+  }
+
+  void advance(double seconds) {
+    const response = 9.0;
+    final distance = _amount - _target;
+    final change = _velocity + response * distance;
+    final decay = math.exp(-response * seconds);
+    _amount = _target + (distance + change * seconds) * decay;
+    _velocity = (_velocity - response * change * seconds) * decay;
+  }
+
+  CandyPose pose(double clock) =>
+      CandyMotion.swing(clock, steer: _amount, steerRate: _velocity);
+}
+
 abstract final class CandyMotion {
   static const pin = Offset(180, 23);
   static const fieldSize = Size(360, 292);
@@ -16,10 +42,21 @@ abstract final class CandyMotion {
   static const _amplitude = .79;
   static const _speed = 1.41;
 
-  static CandyPose swing(double seconds) {
+  static CandyPose swing(
+    double seconds, {
+    double steer = 0,
+    double steerRate = 0,
+  }) {
     final phase = seconds * _speed;
-    final angle = _amplitude * math.sin(phase);
-    final angularSpeed = _amplitude * _speed * math.cos(phase);
+    final sway = _amplitude * math.sin(phase);
+    final swayRate = _amplitude * _speed * math.cos(phase);
+    // At rest the rope swings by itself. Deliberate tilt guides it toward
+    // the chosen side, smoothly reducing the idle swing near the outer seats.
+    final idle = 1 - steer * steer;
+    const edge = 1.05;
+    final angle = sway * idle + edge * steer;
+    final angularSpeed =
+        swayRate * idle + (edge - 2 * steer * sway) * steerRate;
     final sinAngle = math.sin(angle);
     final cosAngle = math.cos(angle);
     return CandyPose(

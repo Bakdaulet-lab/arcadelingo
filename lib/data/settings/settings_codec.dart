@@ -23,6 +23,7 @@ library;
 import 'dart:convert';
 
 import 'package:arcadelingo/domain/core/result.dart';
+import 'package:arcadelingo/domain/review/review_contract.dart' show CefrLevel;
 import 'package:arcadelingo/domain/settings/app_settings.dart';
 
 /// Версия, которой пишем.
@@ -40,6 +41,10 @@ String encodeSettings(AppSettings settings) => jsonEncode({
   'soundOn': settings.soundOn,
   'interfaceLanguage': settings.interfaceLanguage.tag,
   'courseId': settings.courseId,
+  'recentCourseIds': settings.recentCourseIds,
+  'courseLevels': settings.courseLevels.map(
+    (id, level) => MapEntry(id, level.name),
+  ),
   'theme': settings.theme.name,
 });
 
@@ -79,6 +84,18 @@ Result<AppSettings> decodeSettings(String json) {
   if (sound != null && sound is! bool) {
     return Err(Failure('настройки: soundOn не булево: $sound'));
   }
+  final recentIds = root['recentCourseIds'];
+  final levels = <String, CefrLevel>{};
+  if (root['courseLevels'] case final Map<String, Object?> saved) {
+    for (final entry in saved.entries) {
+      if (entry.key.trim().isEmpty) continue;
+      final level =
+          CefrLevel.values
+              .where((value) => value.name == entry.value)
+              .firstOrNull;
+      if (level != null) levels[entry.key] = level;
+    }
+  }
   return Ok(
     AppSettings(
       enabled: enabled,
@@ -87,9 +104,12 @@ Result<AppSettings> decodeSettings(String json) {
       interfaceLanguage: InterfaceLanguage.fromTag(root['interfaceLanguage']),
       theme: AppTheme.fromTag(root['theme']),
       courseId: switch (root['courseId']) {
-        final String id when id.isNotEmpty => id,
+        final String id when id.trim().isNotEmpty => id,
         _ => AppSettings.defaults.courseId,
       },
+    ).copyWith(
+      recentCourseIds: recentIds is List ? recentIds.whereType<String>() : null,
+      courseLevels: levels,
     ),
   );
 }

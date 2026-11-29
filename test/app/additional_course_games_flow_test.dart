@@ -20,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/bundled_fonts.dart';
+import '../support/course_actions.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_stores.dart';
 
@@ -162,12 +163,20 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          await _tap(tester, find.byKey(AppKeys.course));
+          await openCourseCatalogue(tester, course.translationLanguage);
           final strings = AppStrings(language);
-          for (final option in _courses) {
-            expect(find.text(strings.courseName(option)), findsOneWidget);
+          for (final option in _courses.where(
+            (c) => c.translationLanguage == course.translationLanguage,
+          )) {
+            expect(
+              find.descendant(
+                of: find.byKey(ValueKey('course.${option.id}')),
+                matching: find.text(strings.languageName(option.studyLanguage)),
+              ),
+              findsOneWidget,
+            );
           }
-          await _tap(tester, find.byKey(ValueKey('course.${course.id}')));
+          await applyCourse(tester, course.id, level: level);
           expect(
             (settings.load() as Ok<AppSettings>).value.courseId,
             course.id,
@@ -177,9 +186,13 @@ void main() {
             language,
           );
           expect(find.widgetWithText(ChoiceChip, 'C2'), findsNothing);
-          await _tap(
-            tester,
-            find.widgetWithText(ChoiceChip, level.name.toUpperCase()),
+          expect(
+            tester
+                .widget<ChoiceChip>(
+                  find.widgetWithText(ChoiceChip, level.name.toUpperCase()),
+                )
+                .selected,
+            isTrue,
           );
           final authorized = [
             for (final item in catalogues[course]!)

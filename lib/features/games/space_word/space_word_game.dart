@@ -9,6 +9,7 @@ import 'package:arcadelingo/ui/app_strings.dart';
 import 'package:arcadelingo/ui/arcade_round_summary.dart';
 import 'package:arcadelingo/ui/arcade_status_layout.dart';
 import 'package:arcadelingo/ui/theme.dart';
+import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 
 import 'space_field.dart';
@@ -39,6 +40,7 @@ class SpaceWordGame extends StatefulWidget {
     required this.onPlayAgain,
     this.course,
     this.level,
+    this.continuous = false,
     this.summaryFooter,
     this.onRoundOver,
     this.onRoundScore,
@@ -53,6 +55,7 @@ class SpaceWordGame extends StatefulWidget {
   final Iterable<Word> vocabulary;
   final StudyCourse? course;
   final CefrLevel? level;
+  final bool continuous;
   final String Function()? summaryFooter;
   final VoidCallback onExit;
   final VoidCallback onPlayAgain;
@@ -68,6 +71,7 @@ class SpaceWordGame extends StatefulWidget {
 
 class _SpaceWordGameState extends State<SpaceWordGame> {
   final _field = GlobalKey<SpaceFieldState>();
+  final _fireArea = GlobalKey();
   final _flight = SpaceFlight();
   final _reactionTime = Stopwatch();
   late final _random = Random(widget.seed);
@@ -90,6 +94,8 @@ class _SpaceWordGameState extends State<SpaceWordGame> {
   Widget? _record;
   String? _footer;
   int get _limit => min(SpaceWordGame.maxWaves, widget.session.total);
+  bool get _finishOnBack =>
+      widget.continuous && (_phase == _Phase.play || _phase == _Phase.paused);
 
   @override
   void initState() {
@@ -98,7 +104,9 @@ class _SpaceWordGameState extends State<SpaceWordGame> {
   }
 
   bool _prepare() {
-    if (_wave >= _limit || widget.session.isFinished) return false;
+    if ((!widget.continuous && _wave >= _limit) || widget.session.isFinished) {
+      return false;
+    }
     final item = widget.session.nextItem();
     if (item == null) return false;
     _item = item;
@@ -160,7 +168,8 @@ class _SpaceWordGameState extends State<SpaceWordGame> {
 
   void _scheduleNext() {
     _transition?.cancel();
-    _transition = Timer(const Duration(milliseconds: 480), () {
+    final delay = _feedback == _Feedback.wrong ? 950 : 480;
+    _transition = Timer(Duration(milliseconds: delay), () {
       if (!mounted || _phase != _Phase.play) return;
       setState(() {
         if (!_prepare()) _finish();
@@ -183,18 +192,21 @@ class _SpaceWordGameState extends State<SpaceWordGame> {
         return;
       }
       final choice = _choices[index];
+      final correct = choice.id == _item!.word.id;
       _lastChoice = choice;
       _report(chosen: choice);
-      if (choice.id == _item!.word.id) {
-        _intercepted = true;
+      if (correct) {
         _score += 100;
         _feedback = _Feedback.correct;
         widget.sounds.play(GameSound.slice);
-        _scheduleNext();
       } else {
         _score = max(0, _score - 25);
         _feedback = _Feedback.wrong;
         widget.sounds.play(GameSound.miss);
+      }
+      if (correct || widget.continuous) {
+        _intercepted = true;
+        _scheduleNext();
       }
     });
   }
@@ -205,7 +217,9 @@ class _SpaceWordGameState extends State<SpaceWordGame> {
     _transition?.cancel();
     _field.currentState?.clearInput();
     _footer = widget.summaryFooter?.call();
-    _record = widget.onRoundScore?.call(_score);
+    if (!widget.continuous || widget.session.answered > 0) {
+      _record = widget.onRoundScore?.call(_score);
+    }
     widget.sounds.play(GameSound.roundEnd);
     widget.onRoundOver?.call();
   }
@@ -213,7 +227,21 @@ class _SpaceWordGameState extends State<SpaceWordGame> {
   void _leave() {
     _transition?.cancel();
     _reactionTime.stop();
-    if (_phase != _Phase.finished) _report();
+    if (_phase != _Phase.finished && !widget.continuous) _report();
+  }
+
+  void _finishRun() {
+    if (_finishOnBack) setState(_finish);
+  }
+
+  void _releaseTrigger(PointerEvent event) {
+    if (_firePointer != event.pointer) return;
+    _field.currentState?.fire(false);
+    // The button also runs onPressed for a physical tap. Keep ownership
+    // through dispatch so lifting a finger never produces a second shot.
+    scheduleMicrotask(() {
+      if (_firePointer == event.pointer) _firePointer = null;
+    });
   }
 
   void _exit() {
@@ -236,12 +264,20 @@ class _SpaceWordGameState extends State<SpaceWordGame> {
     final level =
         (widget.level ?? _item?.word.level ?? CefrLevel.a1).name.toUpperCase();
     return PopScope<void>(
+      canPop: !_finishOnBack,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) _leave();
+        if (didPop) {
+          _leave();
+        } else if (_finishOnBack) {
+          _finishRun();
+        }
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: BackButton(key: SpaceWordKeys.exit, onPressed: _exit),
+          leading: BackButton(
+            key: SpaceWordKeys.exit,
+            onPressed: _finishOnBack ? _finishRun : _exit,
+          ),
           titleSpacing: 0,
           title: Column(
             mainAxisSize: MainAxisSize.min,
@@ -388,7 +424,10 @@ class _SpaceWordGameState extends State<SpaceWordGame> {
     final paused = _phase == _Phase.paused;
     final text = switch (_feedback) {
       _Feedback.correct => '${goal.text} — ${goal.translation} · +100',
-      _Feedback.wrong => s.spaceWrong(_lastChoice!, goal.translation),
+      _Feedback.wrong =>
+        widget.continuous
+            ? '${s.correctTranslation}: ${goal.translation} — ${goal.text}'
+            : s.spaceWrong(_lastChoice!, goal.translation),
       _Feedback.collision => s.spaceDamage(_shields),
       _Feedback.controls => switch (theme.platform) {
         TargetPlatform.iOS || TargetPlatform.android => s.spaceDrag,
@@ -433,7 +472,7 @@ class _SpaceWordGameState extends State<SpaceWordGame> {
                 style: theme.textTheme.labelSmall,
               ),
               Text(
-                '${_wave.toString().padLeft(2, '0')} / ${_limit.toString().padLeft(2, '0')}',
+                '${_wave.toString().padLeft(2, '0')} / ${widget.continuous ? '∞' : _limit.toString().padLeft(2, '0')}',
                 style: theme.textTheme.labelLarge,
               ),
             ],
@@ -533,21 +572,21 @@ class _SpaceWordGameState extends State<SpaceWordGame> {
           ),
           if (playing)
             Listener(
+              key: _fireArea,
               onPointerDown: (e) {
-                if (_firePointer != null) return;
+                if (_firePointer != null || e.buttons != kPrimaryButton) return;
                 _firePointer = e.pointer;
                 _field.currentState?.fire(true);
               },
-              onPointerUp: (e) {
-                if (_firePointer != e.pointer) return;
-                _firePointer = null;
-                _field.currentState?.fire(false);
+              onPointerMove: (event) {
+                if (event.pointer != _firePointer) return;
+                final size = _fireArea.currentContext?.size;
+                if (size != null && !size.contains(event.localPosition)) {
+                  _field.currentState?.fire(false);
+                }
               },
-              onPointerCancel: (e) {
-                if (_firePointer != e.pointer) return;
-                _firePointer = null;
-                _field.currentState?.fire(false);
-              },
+              onPointerUp: _releaseTrigger,
+              onPointerCancel: _releaseTrigger,
               child: OutlinedButton.icon(
                 key: SpaceWordKeys.fire,
                 icon: const Icon(Icons.gps_fixed, size: 17),
@@ -559,13 +598,16 @@ class _SpaceWordGameState extends State<SpaceWordGame> {
                 },
               ),
             )
-          else
+          else ...[
+            if (paused && widget.continuous)
+              TextButton(onPressed: _finishRun, child: Text(s.finishRun)),
             FilledButton.icon(
               key: SpaceWordKeys.start,
               onPressed: _start,
               icon: const Icon(Icons.play_arrow_rounded, size: 18),
               label: Text(paused ? s.snakeResume : s.spaceLaunch),
             ),
+          ],
         ],
       ),
     );

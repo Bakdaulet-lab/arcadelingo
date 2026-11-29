@@ -90,3 +90,7 @@ Bundled with the Flutter SDK under the Apache License 2.0.
 ## Claw Machine sound effects
 
 The three Claw Machine sounds are synthesized by `tool/sound/sound_synth.dart` without external audio samples.
+
+## Country flags
+
+Flag images are bundled for offline use. [Flagpedia collection](https://flagpedia.net/download).

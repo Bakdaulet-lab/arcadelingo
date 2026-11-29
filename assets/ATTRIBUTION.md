@@ -137,3 +137,7 @@ Arcade Japanese создан на основе [Noto Sans JP](https://github.com
 
 Короткие звуки `claw_catch.wav`, `claw_miss.wav` и `claw_word.wav`
 синтезируются в `tool/sound/sound_synth.dart` без внешних сэмплов.
+
+## Флаги стран
+
+Изображения флагов включены в приложение для работы офлайн. [Коллекция Flagpedia](https://flagpedia.net/download).

@@ -25,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/claw_actions.dart';
+import '../support/course_actions.dart';
 import '../support/fake_review_session.dart';
 import '../support/in_memory_stores.dart';
 
@@ -242,8 +243,7 @@ void main() {
         courseId: 'ru-en',
         level: CefrLevel.a1,
       );
-      await _tap(tester, find.byKey(const Key('app.course')));
-      await _tap(tester, find.byKey(const ValueKey('course.ru-es')));
+      await chooseCourse(tester, 'ru-es');
       await _tap(tester, find.text('Автомат с клешнёй'));
       await _tap(tester, find.byKey(const Key('app.challenge')));
       await _tap(tester, find.byKey(const Key('challenge.start')));
@@ -330,8 +330,7 @@ void main() {
     tester,
   ) async {
     final records = await _openChallengeApp(tester);
-    await _tap(tester, find.byKey(AppKeys.course));
-    await _tap(tester, find.byKey(const ValueKey('course.ru-es')));
+    await chooseCourse(tester, 'ru-es');
     await _tap(tester, find.text('Ниндзя-слэш'));
     await _startTimedChallenge(tester, NinjaRun.windUpTime);
     for (var i = 0; i < 8; i++) {
@@ -384,8 +383,7 @@ void main() {
         level: CefrLevel.a2,
       );
       await records.submit(key, 999);
-      await _tap(tester, find.byKey(AppKeys.course));
-      await _tap(tester, find.byKey(const ValueKey('course.ru-es')));
+      await chooseCourse(tester, 'ru-es');
       await _tap(tester, find.text('Арканоид'));
       await _tap(tester, find.byKey(AppKeys.challenge));
       expect(find.text('Три золотых кирпича'), findsOneWidget);

@@ -87,3 +87,7 @@ Se incluyen con el SDK de Flutter bajo la licencia Apache 2.0.
 ## Efectos de sonido de Máquina de garra
 
 Los tres sonidos se sintetizan en `tool/sound/sound_synth.dart` sin muestras de audio de terceros.
+
+## Banderas de países
+
+Las banderas están incluidas en la aplicación para su uso sin conexión. [Colección de Flagpedia](https://flagpedia.net/download).

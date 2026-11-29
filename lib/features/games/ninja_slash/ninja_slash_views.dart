@@ -528,6 +528,35 @@ class _NinjaFieldState extends State<NinjaField> {
   _snapshot;
   late NinjaWordLayout _layout;
 
+  Widget _object(int index) {
+    final object = widget.objects[index];
+    final size = _layout.targets[index];
+    final key = NinjaKeys.objectAt(index);
+    if (index != widget.sliced) {
+      return FlyingObject(
+        key: key,
+        label: object.label,
+        state: object.state,
+        width: size.width,
+        height: size.height,
+        card: _layout.stacked,
+      );
+    }
+    // Preserve the slot of a vanishing card in a scrollable list.
+    if (widget.sliceProgress >= 1) return SizedBox.fromSize(size: size);
+    return SlicedObject(
+      key: key,
+      label: object.label,
+      state: object.state,
+      width: size.width,
+      height: size.height,
+      card: _layout.stacked,
+      angle: widget.sliceAngle,
+      velocity: widget.sliceVelocity,
+      progress: widget.sliceProgress,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -583,7 +612,7 @@ class _NinjaFieldState extends State<NinjaField> {
               children: [
                 if (!widget.faded) prompt,
                 const SizedBox(height: 12),
-                for (final (index, object) in objects.indexed)
+                for (var index = 0; index < objects.length; index++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Builder(
@@ -603,14 +632,7 @@ class _NinjaFieldState extends State<NinjaField> {
                                       ),
                                     );
                                   },
-                          child: FlyingObject(
-                            key: NinjaKeys.objectAt(index),
-                            label: object.label,
-                            state: object.state,
-                            width: _layout.targets[index].width,
-                            height: _layout.targets[index].height,
-                            card: true,
-                          ),
+                          child: _object(index),
                         );
                       },
                     ),
@@ -646,27 +668,7 @@ class _NinjaFieldState extends State<NinjaField> {
                                   : 0,
                           child: Transform.scale(
                             scale: _layout.stacked ? 1 : widget.scale,
-                            child:
-                                i == widget.sliced
-                                    ? SlicedObject(
-                                      key: NinjaKeys.objectAt(i),
-                                      label: objects[i].label,
-                                      width: _layout.targets[i].width,
-                                      height: _layout.targets[i].height,
-                                      card: _layout.stacked,
-                                      state: objects[i].state,
-                                      angle: widget.sliceAngle,
-                                      velocity: widget.sliceVelocity,
-                                      progress: widget.sliceProgress,
-                                    )
-                                    : FlyingObject(
-                                      key: NinjaKeys.objectAt(i),
-                                      label: objects[i].label,
-                                      width: _layout.targets[i].width,
-                                      height: _layout.targets[i].height,
-                                      card: _layout.stacked,
-                                      state: objects[i].state,
-                                    ),
+                            child: _object(i),
                           ),
                         ),
                       ),
@@ -1072,12 +1074,15 @@ class SlicedObject extends StatelessWidget {
     height: height,
     // Без обрезки: половинки разлетаются за пределы круга, в котором жил
     // объект, — в том и смысл.
-    child: Stack(clipBehavior: Clip.none, children: [_half(1), _half(-1)]),
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [_half(context, 1), _half(context, -1)],
+    ),
   );
 
   /// Половинка [side]: смещение по нормали, унаследованная скорость,
   /// гравитация, поворот и прозрачность — всё из одной функции физики.
-  Widget _half(double side) {
+  Widget _half(BuildContext context, double side) {
     final motion = halfMotion(
       side: side,
       angle: angle,
@@ -1092,12 +1097,23 @@ class SlicedObject extends StatelessWidget {
           opacity: motion.alpha,
           child: ClipPath(
             clipper: _HalfClipper(angle: angle, side: side),
-            child: FlyingObject(
-              label: label,
-              state: state,
-              width: width,
-              height: height,
-              card: card,
+            child: CustomPaint(
+              foregroundPainter:
+                  progress < .45
+                      ? _CutEdgePainter(
+                        angle,
+                        progress,
+                        card,
+                        Theme.of(context).colorScheme.primary,
+                      )
+                      : null,
+              child: FlyingObject(
+                label: label,
+                state: state,
+                width: width,
+                height: height,
+                card: card,
+              ),
             ),
           ),
         ),
@@ -1106,7 +1122,50 @@ class SlicedObject extends StatelessWidget {
   }
 }
 
-/// Половина круга по одну сторону от линии реза.
+/// A brief glint on the two exposed edges as they separate.
+class _CutEdgePainter extends CustomPainter {
+  const _CutEdgePainter(this.angle, this.progress, this.card, this.tint);
+
+  final double angle;
+  final double progress;
+  final bool card;
+  final Color tint;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final opacity = 1 - Curves.easeIn.transform(progress / .45);
+    final centre = size.center(Offset.zero);
+    final along = Offset(cos(angle), sin(angle)) * size.longestSide;
+    final edge = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(card ? 16 : objectRadius),
+    );
+    canvas.save();
+    canvas.clipRRect(edge);
+    final pen =
+        Paint()
+          ..strokeWidth = 4 * opacity
+          ..color = tint.withValues(alpha: .8 * opacity);
+    canvas.drawLine(centre - along, centre + along, pen);
+    canvas.drawLine(
+      centre - along,
+      centre + along,
+      pen
+        ..strokeWidth = 1.8 * opacity
+        ..color = Colors.white.withValues(alpha: opacity),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_CutEdgePainter old) =>
+      angle != old.angle ||
+      progress != old.progress ||
+      card != old.card ||
+      tint != old.tint;
+}
+
+/// Половина объекта по одну сторону от линии реза.
 class _HalfClipper extends CustomClipper<Path> {
   const _HalfClipper({required this.angle, required this.side});
 

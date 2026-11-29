@@ -17,6 +17,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/course_actions.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_stores.dart';
 import 'peek_harness.dart';
@@ -109,15 +110,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await _tap(tester, find.byKey(AppKeys.course));
+        await openCourseCatalogue(tester, course.translationLanguage);
         if (language == 'zh') {
           await tester.ensureVisible(
-            find.byKey(const ValueKey('course.ru-ar')),
+            find.byKey(ValueKey('course.${course.translationLanguage}-ar')),
           );
           await tester.pumpAndSettle();
           await peek(tester, 'multilingual_courses_picker_${theme.name}');
         }
-        await _tap(tester, find.byKey(ValueKey('course.${course.id}')));
+        await applyCourse(tester, course.id);
         await _tap(tester, find.text('Автомат с клешнёй'));
         await _tap(tester, find.byKey(AppKeys.learn));
         await peek(tester, 'multilingual_courses_${language}_${theme.name}');

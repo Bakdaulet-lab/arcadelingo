@@ -17,6 +17,7 @@ class CandyDeliveryGame extends StatefulWidget {
     required this.onExit,
     this.onComplete,
     this.onReplay,
+    this.tilt,
     super.key,
   });
 
@@ -26,6 +27,7 @@ class CandyDeliveryGame extends StatefulWidget {
   final VoidCallback onExit;
   final VoidCallback? onComplete;
   final VoidCallback? onReplay;
+  final Stream<double>? tilt;
 
   @override
   State<CandyDeliveryGame> createState() => _CandyDeliveryGameState();
@@ -37,6 +39,7 @@ class _CandyDeliveryGameState extends State<CandyDeliveryGame> {
   int _index = 0;
   int _aim = 0;
   bool _showTranslation = false;
+  bool _tiltAvailable = false;
   _Delivery _delivery = _Delivery.ready;
   GlobalKey<CandyFieldState> _field = GlobalKey<CandyFieldState>();
 
@@ -75,6 +78,7 @@ class _CandyDeliveryGameState extends State<CandyDeliveryGame> {
     _field = GlobalKey<CandyFieldState>();
     _delivery = _Delivery.ready;
     _aim = 0;
+    _tiltAvailable = false;
   }
 
   void _land(int? lane) {
@@ -206,6 +210,11 @@ class _CandyDeliveryGameState extends State<CandyDeliveryGame> {
                                     order.target,
                                   ),
                                   reducedMotion: reduced,
+                                  tilt: widget.tilt,
+                                  onTiltAvailable:
+                                      (value) => setState(
+                                        () => _tiltAvailable = value,
+                                      ),
                                   semanticsLabel: [
                                     for (final (i, rabbit)
                                         in order.rabbits.indexed)
@@ -246,7 +255,11 @@ class _CandyDeliveryGameState extends State<CandyDeliveryGame> {
                                     child: Text(
                                       switch (_delivery) {
                                         _Delivery.ready =>
-                                          reduced ? s.candyAim : s.candySwipe,
+                                          reduced
+                                              ? s.candyAim
+                                              : _tiltAvailable
+                                              ? s.candyTilt
+                                              : s.candySwipe,
                                         _Delivery.flying => s.candyFlying,
                                         _Delivery.delivered => s.candyDelivered,
                                         _Delivery.wrongRabbit =>

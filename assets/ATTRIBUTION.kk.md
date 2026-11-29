@@ -147,3 +147,7 @@ Apache License 2.0 лицензиясымен таратылады.
 
 `claw_catch.wav`, `claw_miss.wav` және `claw_word.wav` дыбыстары
 `tool/sound/sound_synth.dart` файлындағы код арқылы жасалады.
+
+## Мемлекеттік тулар
+
+Тулардың суреттері интернетсіз де көрінуі үшін қолданбаға қосылған. [Flagpedia жинағы](https://flagpedia.net/download).

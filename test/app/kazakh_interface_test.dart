@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/bundled_fonts.dart';
+import '../support/course_actions.dart';
 import '../support/fake_reminders.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_stores.dart';
@@ -23,8 +24,6 @@ const _baseWord = ReviewItem(
 );
 const _kazakhLanguage = ValueKey('settings.language.kk');
 const _englishLanguage = ValueKey('settings.language.en');
-const _spanishCourse = ValueKey('course.ru-es');
-const _kazakhEnglishCourse = ValueKey('course.kk-en');
 const _kk = AppStrings(InterfaceLanguage.kazakh);
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
@@ -116,7 +115,7 @@ void main() {
     await _tap(tester, find.text(_kk.cancel));
     await _tap(tester, find.byTooltip('Артқа'));
 
-    await _choose(tester, AppKeys.course, _spanishCourse);
+    await chooseCourse(tester, 'ru-es');
     expect(
       find.text(_kk.courseName(StudyCourse.spanishFromRussian)),
       findsOneWidget,
@@ -127,7 +126,7 @@ void main() {
     expect(find.text('Зат есім'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await _choose(tester, AppKeys.course, _kazakhEnglishCourse);
+    await chooseCourse(tester, 'kk-en');
     final kazakhCourseName = _kk.courseName(StudyCourse.englishFromKazakh);
     expect(find.text(kazakhCourseName), findsOneWidget);
 

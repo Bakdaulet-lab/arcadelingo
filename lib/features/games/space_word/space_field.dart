@@ -54,10 +54,7 @@ class SpaceFieldState extends State<SpaceField>
 
   bool get _active =>
       widget.playing && _foreground && _visible && !_interrupted;
-  bool get _trigger =>
-      _buttonFire ||
-      _pointer != null ||
-      _keys.contains(LogicalKeyboardKey.space);
+  bool get _trigger => _buttonFire || _keys.contains(LogicalKeyboardKey.space);
 
   @override
   void initState() {
@@ -221,7 +218,6 @@ class SpaceFieldState extends State<SpaceField>
     _pointer = event.pointer;
     _lastPoint = _toWorld(event.localPosition);
     widget.flight.moveTo(widget.flight.ship);
-    widget.flight.shoot();
   }
 
   void _move(PointerMoveEvent event) {

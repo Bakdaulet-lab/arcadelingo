@@ -27,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/claw_actions.dart';
+import '../support/course_actions.dart';
 import '../support/sqlite_for_tests.dart';
 
 final _now = DateTime(2026, 11, 18, 10);
@@ -181,9 +182,10 @@ void main() {
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
       await _tap(tester, find.widgetWithText(ChoiceChip, 'B2'));
-      await _tap(tester, find.byKey(AppKeys.course));
+      await openCourseCatalogue(tester, 'ru');
       expect(find.byKey(const ValueKey('course.ru-es')), findsOneWidget);
-      await _tap(tester, find.byKey(const ValueKey('course.es-en')));
+      await chooseCatalogueSource(tester, 'es');
+      await applyCourse(tester, 'es-en');
       expect(find.text('Inglés · traducciones al español'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'A1'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'B2'), findsNothing);

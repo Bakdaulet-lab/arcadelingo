@@ -33,14 +33,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/claw_actions.dart';
+import '../support/course_actions.dart';
 import '../support/sqlite_for_tests.dart';
 
 final _now = DateTime(2026, 11, 19, 10);
 final _today = StreakDay.of(_now);
-const _spanish = ValueKey('course.en-es');
 const _spanishForRussian = ValueKey('course.ru-es');
 const _englishForSpanish = ValueKey('course.es-en');
-const _english = ValueKey('course.ru-en');
 
 Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
@@ -250,10 +249,12 @@ void main() {
         await tester.pumpWidget(app(deck));
         await tester.pumpAndSettle();
         await _tap(tester, find.widgetWithText(ChoiceChip, 'C2'));
-        await _tap(tester, find.byKey(AppKeys.course));
+        await openCourseCatalogue(tester, 'ru');
         expect(find.byKey(_spanishForRussian), findsOneWidget);
+        await chooseCatalogueSource(tester, 'es');
         expect(find.byKey(_englishForSpanish), findsOneWidget);
-        await _tap(tester, find.byKey(_spanish));
+        await chooseCatalogueSource(tester, 'en');
+        await applyCourse(tester, 'en-es');
         expect(find.text('Spanish level'), findsOneWidget);
         expect(find.widgetWithText(ChoiceChip, 'A1'), findsOneWidget);
         expect(find.widgetWithText(ChoiceChip, 'A2'), findsOneWidget);
@@ -377,8 +378,7 @@ void main() {
         await tester.pumpWidget(app(reopened));
         await tester.pumpAndSettle();
         expect(find.text('Spanish · English translations'), findsOneWidget);
-        await _tap(tester, find.byKey(AppKeys.course));
-        await _tap(tester, find.byKey(_english));
+        await chooseCourse(tester, 'ru-en');
         expect(find.text('English · Russian translations'), findsOneWidget);
         expect(otherCourseProgress(), previousProgress);
         await tester.pumpWidget(const SizedBox());

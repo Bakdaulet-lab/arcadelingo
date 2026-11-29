@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'candy_glen_art.dart';
 import 'candy_motion.dart';
+import 'phone_tilt.dart';
 
 /// The postcard behind the string is static; only the foreground repaints
 /// on a tick. Reset the attempt (and its clock) with a fresh widget key.
@@ -20,6 +22,8 @@ class CandyField extends StatefulWidget {
     this.onCut,
     this.targetLane,
     this.semanticsLabel,
+    this.tilt,
+    this.onTiltAvailable,
   }) : assert(aspectRatio > 0);
 
   final List<int> rabbits;
@@ -30,6 +34,8 @@ class CandyField extends StatefulWidget {
   final double aspectRatio;
   final int? targetLane;
   final String? semanticsLabel;
+  final Stream<double>? tilt;
+  final ValueChanged<bool>? onTiltAvailable;
 
   @override
   State<CandyField> createState() => CandyFieldState();
@@ -43,6 +49,8 @@ class CandyFieldState extends State<CandyField>
   bool _visible = true;
   late bool _foreground;
   bool _pendingQuietLanding = false;
+  StreamSubscription<double>? _tiltSubscription;
+  bool _tiltAvailable = false;
   int? _pointer;
   Offset _start = Offset.zero;
   Offset _lastPoint = Offset.zero;
@@ -68,6 +76,7 @@ class CandyFieldState extends State<CandyField>
   @override
   void didUpdateWidget(CandyField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.tilt != oldWidget.tilt) _stopTilt();
     _updatePreferences();
     _adjustClock();
   }
@@ -84,6 +93,22 @@ class CandyFieldState extends State<CandyField>
   }
 
   void _adjustClock() {
+    if (_visible &&
+        _foreground &&
+        !widget.reducedMotion &&
+        _scene.flight == null) {
+      _tiltSubscription ??= (widget.tilt ?? phoneTilt)?.listen(
+        (sample) {
+          if (!sample.isFinite) return;
+          _scene.steering.tilt(sample);
+          _reportTilt(true);
+        },
+        onError: (Object error) => _tiltUnavailable(),
+        onDone: _tiltUnavailable,
+      );
+    } else {
+      _stopTilt();
+    }
     if (_foreground &&
         _visible &&
         _scene.reducedMotion &&
@@ -120,8 +145,10 @@ class CandyFieldState extends State<CandyField>
   }
 
   void _tick(Duration elapsed) {
-    _scene.clock +=
+    final seconds =
         (elapsed - _lastFrame).inMicroseconds / Duration.microsecondsPerSecond;
+    _scene.clock += seconds;
+    if (_scene.flight == null) _scene.steering.advance(seconds);
     _lastFrame = elapsed;
     final flight = _scene.flight;
     if (flight != null && !_scene.landed && _scene.airTime >= flight.duration) {
@@ -138,12 +165,30 @@ class CandyFieldState extends State<CandyField>
     if (_scene.flight != null || !_foreground || !_visible) return;
     final release = _scene.bob;
     _scene.flight = CandyFlight(release);
+    _stopTilt();
     _scene.releasedAt = _scene.clock;
     _scene.cutFraction = fraction;
     _clearStroke();
     widget.onCut?.call();
     if (widget.reducedMotion) _land();
     _scene.repaint();
+  }
+
+  void _reportTilt(bool available) {
+    if (available == _tiltAvailable) return;
+    _tiltAvailable = available;
+    widget.onTiltAvailable?.call(available);
+  }
+
+  void _tiltUnavailable() {
+    _scene.steering.tilt(0);
+    _reportTilt(false);
+  }
+
+  void _stopTilt() {
+    unawaited(_tiltSubscription?.cancel());
+    _tiltSubscription = null;
+    _scene.steering.tilt(0);
   }
 
   void _land() {
@@ -253,6 +298,7 @@ class CandyFieldState extends State<CandyField>
 
   @override
   void dispose() {
+    _stopTilt();
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     _scene.dispose();
@@ -261,6 +307,7 @@ class CandyFieldState extends State<CandyField>
 }
 
 class _CandyScene extends ChangeNotifier {
+  final steering = CandySteering();
   double clock = .87;
   double releasedAt = 0;
   double cutFraction = .43;
@@ -271,7 +318,7 @@ class _CandyScene extends ChangeNotifier {
   CandyFlight? flight;
 
   CandyPose get bob =>
-      reducedMotion ? CandyMotion.still(aim) : CandyMotion.swing(clock);
+      reducedMotion ? CandyMotion.still(aim) : steering.pose(clock);
   double get airTime => clock - releasedAt;
   double get afterImpact =>
       reducedMotion ? 1 : math.max(0, airTime - flight!.duration);

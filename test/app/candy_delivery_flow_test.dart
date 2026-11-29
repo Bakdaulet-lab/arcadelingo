@@ -11,6 +11,7 @@ import 'package:arcadelingo/features/games/candy_delivery/candy_delivery_game.da
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/course_actions.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_event_log.dart';
 import '../support/in_memory_stores.dart';
@@ -70,8 +71,7 @@ void main() {
       final tile = find.byKey(AppKeys.candyDelivery);
       await tapControl(tester, find.text('B2'));
       expect(tile, findsNothing);
-      await tapControl(tester, find.byKey(AppKeys.course));
-      await tapControl(tester, find.byKey(const ValueKey('course.en-es')));
+      await chooseCourse(tester, 'en-es');
       await tapControl(tester, find.text('A2'));
       await tapControl(tester, tile);
       final game = tester.widget<CandyDeliveryGame>(

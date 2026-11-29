@@ -11,6 +11,7 @@ import 'package:arcadelingo/features/games/order_kitchen/order_kitchen_game.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/course_actions.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_event_log.dart';
 import '../support/in_memory_stores.dart';
@@ -64,8 +65,7 @@ void main() {
     await tester.pumpAndSettle();
     final kitchen = find.byKey(AppKeys.orderKitchen);
     expect(kitchen, findsOneWidget);
-    await _tap(tester, find.byKey(AppKeys.course));
-    await _tap(tester, find.byKey(const ValueKey('course.en-es')));
+    await chooseCourse(tester, 'en-es');
     await _tap(tester, find.text('A2'));
     expect(kitchen, findsNothing);
     await _tap(tester, find.text('A1'));

@@ -250,6 +250,7 @@ const spaceWordEntry = GameEntry(
   id: 'space_word',
   title: 'Space Word',
   build: _buildSpaceWord,
+  challenge: ArcadeChallenge.continuous,
   artwork: 'assets/images/home/space-word.webp',
   roundLimit: SpaceWordGame.maxWaves,
   tracksRoundScore: true,
@@ -273,6 +274,7 @@ const List<GameEntry> wordarcadeGames = [
 
 Widget _buildSpaceWord(GameLaunch launch) => SpaceWordGame(
   session: launch.session,
+  continuous: launch.continuous,
   course: launch.course,
   level: launch.level,
   vocabulary: launch.vocabulary,

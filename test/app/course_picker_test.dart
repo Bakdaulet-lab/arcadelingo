@@ -74,8 +74,9 @@ Future<void> _open(
 
 Future<void> _tap(WidgetTester tester, String key) async {
   final finder = find.byKey(ValueKey(key)).hitTestable();
-  if (finder.evaluate().isEmpty)
+  if (finder.evaluate().isEmpty) {
     await tester.ensureVisible(find.byKey(ValueKey(key)).last);
+  }
   await tester.tap(find.byKey(ValueKey(key)).hitTestable().last);
   await tester.pumpAndSettle();
 }

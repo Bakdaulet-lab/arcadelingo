@@ -91,6 +91,7 @@ void main() {
       for (var i = 1; i <= 6; i++) {
         await finger.moveTo(Offset.lerp(from, to, i / 6)!);
         await capture();
+        if (i == 3) await peek(tester, 'match_three_${brightness.name}_swap');
       }
       await finger.up();
       for (var i = 0; i < 25; i++) {

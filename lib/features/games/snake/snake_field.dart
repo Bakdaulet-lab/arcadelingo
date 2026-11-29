@@ -485,29 +485,34 @@ class _SnakePainter extends CustomPainter {
   void _drawSnake(Canvas canvas, double side, double unit) {
     if (body.isEmpty) return;
     final points = <Offset>[];
-    final path = Path();
+    final t = motion.value;
+    // Enter a corner on the incoming tangent, then join the new lane.
+    // Each following segment uses the same curve one step later.
+    const bend = .62;
+    final blend = (1 - t / bend).clamp(0.0, 1.0);
     for (var i = 0; i < body.length; i++) {
       final current = _cellCenter(body[i], unit);
-      final previous =
-          previousBody.isEmpty
-              ? current
-              : _cellCenter(
-                previousBody[math.min(i, previousBody.length - 1)],
-                unit,
-              );
-      final raw =
-          previous + _shortOffset(current - previous, side) * motion.value;
+      final previous = _cellCenter(
+        previousBody[math.min(i, previousBody.length - 1)],
+        unit,
+      );
+      final step = _shortOffset(current - previous, side);
+      final incoming =
+          i + 1 < previousBody.length && step != Offset.zero
+              ? _shortOffset(
+                previous - _cellCenter(previousBody[i + 1], unit),
+                side,
+              )
+              : step;
+      final raw = previous + step * t + (incoming - step) * (t * blend * blend);
       final point =
           points.isEmpty
               ? raw
               : points.last + _shortOffset(raw - points.last, side);
       points.add(point);
-      if (i == 0) {
-        path.moveTo(point.dx, point.dy);
-      } else {
-        path.lineTo(point.dx, point.dy);
-      }
     }
+    final outline = _ribbon(points, unit, .36);
+    final skin = _ribbon(points, unit, .29);
     final bounds = points
         .skip(1)
         .fold<Rect>(
@@ -519,25 +524,10 @@ class _SnakePainter extends CustomPainter {
     final glow =
         Paint()
           ..color = palette.glow
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = unit * .8
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, unit * .12);
-    final base =
-        Paint()
-          ..color = palette.snakeBase
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = unit * .72
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round;
-    final inner =
-        Paint()
-          ..color = palette.snake
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = unit * .58
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round;
+    final base = Paint()..color = palette.snakeBase;
+    final inner = Paint()..color = palette.snake;
+    final glint = Paint()..color = palette.head.withValues(alpha: .74);
     for (
       var y = (-bounds.bottom / side).ceil();
       y <= ((side - bounds.top) / side).floor();
@@ -550,20 +540,54 @@ class _SnakePainter extends CustomPainter {
       ) {
         canvas.save();
         canvas.translate(x * side, y * side);
-        canvas.drawPath(path, glow);
-        canvas.drawPath(path, base);
-        canvas.drawPath(path, inner);
-        for (final point in points.skip(1)) {
+        canvas.drawPath(outline, glow);
+        canvas.drawPath(outline, base);
+        canvas.drawPath(skin, inner);
+        for (var i = 1; i < points.length - 1; i++) {
           canvas.drawCircle(
-            point - Offset(unit * .075, unit * .075),
+            points[i] - Offset(unit * .075, unit * .075),
             unit * .045,
-            Paint()..color = palette.head.withValues(alpha: .74),
+            glint,
           );
         }
         _drawHead(canvas, points.first, unit);
         canvas.restore();
       }
     }
+  }
+
+  // Rounded flanks form a single silhouette. Blending normals across joints
+  // keeps tight S-turns connected; the last two segments taper to a fine tip.
+  Path _ribbon(List<Offset> points, double unit, double thickness) {
+    final left = <Offset>[];
+    final right = <Offset>[];
+    var tailDistance = 0.0;
+    for (var i = points.length - 1; i >= 0; i--) {
+      final ahead = points[math.max(0, i - 1)];
+      final behind = points[math.min(points.length - 1, i + 1)];
+      final axis = ahead - behind;
+      final length = axis.distance;
+      tailDistance += (points[i] - behind).distance;
+      final width =
+          unit *
+          thickness *
+          (.16 + .84 * (tailDistance / (unit * 2)).clamp(0, 1));
+      final normal =
+          length == 0
+              ? Offset.zero
+              : Offset(-axis.dy, axis.dx) * (width / length);
+      left.add(points[i] + normal);
+      right.add(points[i] - normal);
+    }
+    final rim = [...left, ...right.reversed];
+    final seam = (rim.last + rim.first) / 2;
+    final path = Path()..moveTo(seam.dx, seam.dy);
+    for (var i = 0; i < rim.length; i++) {
+      final corner = rim[i];
+      final end = (corner + rim[(i + 1) % rim.length]) / 2;
+      path.quadraticBezierTo(corner.dx, corner.dy, end.dx, end.dy);
+    }
+    return path..close();
   }
 
   void _drawHead(Canvas canvas, Offset center, double unit) {
@@ -576,7 +600,9 @@ class _SnakePainter extends CustomPainter {
         ).direction;
     final turn =
         (heading - previousHeading + math.pi) % (2 * math.pi) - math.pi;
-    final progress = Curves.easeOut.transform((motion.value * 3).clamp(0, 1));
+    final progress = Curves.easeInOut.transform(
+      (motion.value / .55).clamp(0, 1),
+    );
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.rotate(previousHeading + turn * progress);

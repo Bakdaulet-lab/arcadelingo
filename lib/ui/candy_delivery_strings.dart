@@ -31,6 +31,12 @@ extension CandyDeliveryStrings on AppStrings {
     es: 'Elige una dirección y corta la cuerda',
     kk: 'Бағытты таңдап, арқанды кес',
   );
+  String get candyTilt => _text(
+    en: 'Tilt your phone to swing the candy, then cut the rope.',
+    ru: 'Наклони телефон, чтобы раскачать конфету, и разрежь верёвку.',
+    es: 'Inclina el móvil para balancear el caramelo y corta la cuerda.',
+    kk: 'Кәмпитті тербету үшін телефонды еңкейт те, арқанды кес.',
+  );
   String get candyCut => _text(
     en: 'Cut the rope',
     ru: 'Разрезать',

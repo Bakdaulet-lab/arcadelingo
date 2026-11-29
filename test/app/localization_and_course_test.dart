@@ -26,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/claw_actions.dart';
+import '../support/course_actions.dart';
 import '../support/in_memory_answer_log.dart';
 import '../support/in_memory_stores.dart';
 import '../support/sqlite_for_tests.dart';
@@ -121,8 +122,9 @@ void main() {
       await tester.pumpAndSettle();
 
       await _tap(tester, find.byKey(_course));
-      expect(find.text('Выбери курс'), findsOneWidget);
-      await _tap(tester, find.byKey(const ValueKey('course.ru-en')));
+      expect(find.text('Мои курсы'), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('course.current')));
+      await _tap(tester, find.byKey(const ValueKey('course.apply')));
       await _tap(tester, find.byKey(AppKeys.settings));
       expect(find.text('Настройки'), findsOneWidget);
       await _tap(tester, find.byKey(_language));
@@ -206,8 +208,7 @@ void main() {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
     final oldDocument = prefs.getString(LeitnerPrefsStore.key);
-    await _tap(tester, find.byKey(_course));
-    await _tap(tester, find.byKey(const ValueKey('course.ru-es')));
+    await chooseCourse(tester, 'ru-es');
     expect(find.text('Spanish level'), findsOneWidget);
     expect(
       tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'A2')).selected,
@@ -227,8 +228,7 @@ void main() {
     expect(answers.records, isEmpty);
     expect(prefs.getString(LeitnerPrefsStore.key), oldDocument);
     await _tap(tester, find.text('Exit'));
-    await _tap(tester, find.byKey(_course));
-    await _tap(tester, find.byKey(const ValueKey('course.ru-en')));
+    await chooseCourse(tester, 'ru-en');
     expect(find.text('English level'), findsOneWidget);
   });
 

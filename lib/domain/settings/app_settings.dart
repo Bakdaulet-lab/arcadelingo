@@ -5,6 +5,7 @@
 /// проверяется скриптом.
 library;
 
+import '../review/review_contract.dart' show CefrLevel;
 import '../review/study_course.dart';
 
 enum InterfaceLanguage {
@@ -76,7 +77,19 @@ class AppSettings {
     this.interfaceLanguage = InterfaceLanguage.system,
     this.courseId = StudyCourse.englishFromRussianId,
     this.theme = AppTheme.dark,
-  });
+  }) : _previousCourses = const [],
+       courseLevels = const {};
+
+  const AppSettings._({
+    required this.enabled,
+    required this.at,
+    required this.soundOn,
+    required this.interfaceLanguage,
+    required this.courseId,
+    required this.theme,
+    required List<String> previousCourses,
+    required this.courseLevels,
+  }) : _previousCourses = previousCourses;
 
   /// Умолчание: **выключено**.
   ///
@@ -105,6 +118,17 @@ class AppSettings {
   final InterfaceLanguage interfaceLanguage;
   final String courseId;
   final AppTheme theme;
+  final List<String> _previousCourses;
+  final Map<String, CefrLevel> courseLevels;
+
+  /// The active direction and the two most recently used other directions.
+  List<String> get recentCourseIds =>
+      List.unmodifiable([courseId, ..._previousCourses]);
+
+  AppSettings selectCourseLevel(String courseId, CefrLevel level) => copyWith(
+    courseId: courseId,
+    courseLevels: {...courseLevels, courseId: level},
+  );
 
   AppSettings copyWith({
     bool? enabled,
@@ -113,14 +137,34 @@ class AppSettings {
     InterfaceLanguage? interfaceLanguage,
     String? courseId,
     AppTheme? theme,
-  }) => AppSettings(
-    enabled: enabled ?? this.enabled,
-    at: at ?? this.at,
-    soundOn: soundOn ?? this.soundOn,
-    interfaceLanguage: interfaceLanguage ?? this.interfaceLanguage,
-    courseId: courseId ?? this.courseId,
-    theme: theme ?? this.theme,
-  );
+    Iterable<String>? recentCourseIds,
+    Map<String, CefrLevel>? courseLevels,
+  }) {
+    final active = courseId ?? this.courseId;
+    final keepOrder = active == this.courseId && recentCourseIds == null;
+    final previous =
+        keepOrder
+            ? _previousCourses
+            : List<String>.unmodifiable(
+              (recentCourseIds ?? this.recentCourseIds)
+                  .where((id) => id != active && id.trim().isNotEmpty)
+                  .toSet()
+                  .take(2),
+            );
+    return AppSettings._(
+      enabled: enabled ?? this.enabled,
+      at: at ?? this.at,
+      soundOn: soundOn ?? this.soundOn,
+      interfaceLanguage: interfaceLanguage ?? this.interfaceLanguage,
+      courseId: active,
+      theme: theme ?? this.theme,
+      previousCourses: previous,
+      courseLevels:
+          courseLevels == null
+              ? this.courseLevels
+              : Map.unmodifiable(courseLevels),
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -131,11 +175,29 @@ class AppSettings {
           soundOn == other.soundOn &&
           interfaceLanguage == other.interfaceLanguage &&
           courseId == other.courseId &&
-          theme == other.theme;
+          theme == other.theme &&
+          _previousCourses.length == other._previousCourses.length &&
+          _previousCourses.indexed.every(
+            (entry) => entry.$2 == other._previousCourses[entry.$1],
+          ) &&
+          courseLevels.length == other.courseLevels.length &&
+          courseLevels.entries.every(
+            (entry) => other.courseLevels[entry.key] == entry.value,
+          );
 
   @override
-  int get hashCode =>
-      Object.hash(enabled, at, soundOn, interfaceLanguage, courseId, theme);
+  int get hashCode => Object.hash(
+    enabled,
+    at,
+    soundOn,
+    interfaceLanguage,
+    courseId,
+    theme,
+    Object.hashAll(_previousCourses),
+    Object.hashAllUnordered(
+      courseLevels.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
+  );
 
   @override
   String toString() =>

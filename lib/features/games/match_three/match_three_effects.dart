@@ -73,6 +73,25 @@ class _BurstPainter extends CustomPainter {
       final bright = Color.lerp(color.middle, color.shine, paper ? .18 : .55)!;
       final fade = sin(pi * flight).clamp(0.0, 1.0).toDouble();
       if (origin == null) {
+        // Light runs along each matched line before its gems come apart.
+        // Test only the right and lower neighbour so a link is drawn once.
+        for (final next in [index + 1, index + MatchThreeRun.size]) {
+          if (!cells.contains(next) ||
+              gems[next] != gems[index] ||
+              !MatchThreeRun.adjacent(index, next)) {
+            continue;
+          }
+          final sweep = Curves.easeOutCubic.transform(_unit(flight * 2));
+          final other = center(next);
+          final midpoint = (from + other) / 2;
+          canvas.drawLine(
+            Offset.lerp(midpoint, from, sweep)!,
+            Offset.lerp(midpoint, other, sweep)!,
+            pen
+              ..strokeWidth = step * (.045 + .030 * (1 - flight))
+              ..color = bright.withValues(alpha: .8 * fade * (1 - flight)),
+          );
+        }
         canvas.drawCircle(
           from,
           step * (.17 + .31 * flight),

@@ -24,6 +24,7 @@ class WordMahjongField extends StatelessWidget {
     this.selected,
     this.mismatch,
     this.highlight,
+    this.closingPair,
     super.key,
   });
 
@@ -35,6 +36,7 @@ class WordMahjongField extends StatelessWidget {
   final MahjongTile? selected;
   final MahjongTile? mismatch;
   final MahjongPair? highlight;
+  final ({String wordId, Animation<double> progress})? closingPair;
 
   static const _gap = 9.0;
   static const _rise = 10.0;
@@ -185,6 +187,8 @@ class WordMahjongField extends StatelessWidget {
     final guided = tile == highlight?.word || tile == highlight?.translation;
     final wrong = mismatch == tile;
     final canTap = visible && free && enabled;
+    final closing =
+        closingPair?.wordId == tile.item.word.id ? closingPair?.progress : null;
     final accent = tile.isTranslation ? colors.tertiary : colors.primary;
     final border =
         wrong
@@ -230,79 +234,75 @@ class WordMahjongField extends StatelessWidget {
               ),
           curve: Curves.easeOutCubic,
           duration: duration,
-          child: AnimatedScale(
-            scale: visible ? 1 : .84,
+          child: _TileExit(
+            visible: visible,
             duration: duration,
-            curve: Curves.easeOutCubic,
-            child: AnimatedOpacity(
-              opacity: visible ? 1 : 0,
-              duration: duration,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: radius,
-                  boxShadow: [
-                    BoxShadow(color: border, offset: const Offset(0, 3)),
-                    if (guided)
-                      BoxShadow(
-                        color: accent.withValues(alpha: .5),
-                        blurRadius: 12,
-                      ),
-                  ],
-                ),
-                child: Material(
-                  color: face,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: radius,
-                    side: BorderSide(
-                      color: border,
-                      width: pressed || guided || wrong ? 2 : 1,
+            closing: closing,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                boxShadow: [
+                  BoxShadow(color: border, offset: const Offset(0, 3)),
+                  if (guided)
+                    BoxShadow(
+                      color: accent.withValues(alpha: .5),
+                      blurRadius: 12,
                     ),
+                ],
+              ),
+              child: Material(
+                color: face,
+                shape: RoundedRectangleBorder(
+                  borderRadius: radius,
+                  side: BorderSide(
+                    color: border,
+                    width: pressed || guided || wrong ? 2 : 1,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: canTap ? () => onTap(tile) : null,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: _glyphPadding,
-                        vertical: 7,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        spacing: 4,
-                        children: [
-                          if (!free)
-                            Icon(
-                              Icons.lock_outline_rounded,
-                              color: foreground,
-                              size: 14,
-                            )
-                          else if (language == null)
-                            Icon(
-                              tile.isTranslation
-                                  ? Icons.translate_rounded
-                                  : Icons.school_outlined,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: canTap ? () => onTap(tile) : null,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: _glyphPadding,
+                      vertical: 7,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 4,
+                      children: [
+                        if (!free)
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            color: foreground,
+                            size: 14,
+                          )
+                        else if (language == null)
+                          Icon(
+                            tile.isTranslation
+                                ? Icons.translate_rounded
+                                : Icons.school_outlined,
+                            color: accent,
+                            size: 14,
+                          )
+                        else
+                          Text(
+                            language,
+                            style: TextStyle(
                               color: accent,
-                              size: 14,
-                            )
-                          else
-                            Text(
-                              language,
-                              style: TextStyle(
-                                color: accent,
-                                fontSize: 10,
-                                height: 1.2,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: .7,
-                              ),
+                              fontSize: 10,
+                              height: 1.2,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: .7,
                             ),
-                          if (!covered)
-                            Text(
-                              tile.label,
-                              style: style.copyWith(color: foreground),
-                              textAlign: TextAlign.center,
-                            ),
-                        ],
-                      ),
+                          ),
+                        if (!covered)
+                          Text(
+                            tile.label,
+                            style: style.copyWith(color: foreground),
+                            textAlign: TextAlign.center,
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -310,6 +310,50 @@ class WordMahjongField extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The last pair and the next deal share one pausable clock. Earlier pairs
+/// can fade independently while the player is already choosing more tiles.
+class _TileExit extends StatelessWidget {
+  const _TileExit({
+    required this.visible,
+    required this.duration,
+    required this.closing,
+    required this.child,
+  });
+  final bool visible;
+  final Duration duration;
+  final Animation<double>? closing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final animation = closing;
+    if (animation == null) {
+      return AnimatedScale(
+        scale: visible ? 1 : .84,
+        duration: duration,
+        curve: Curves.easeOutCubic,
+        child: AnimatedOpacity(
+          opacity: visible ? 1 : 0,
+          duration: duration,
+          child: child,
+        ),
+      );
+    }
+    final exit = animation.drive(
+      CurveTween(curve: const Interval(0, 190 / 210)),
+    );
+    return FadeTransition(
+      opacity: exit.drive(Tween(begin: 1, end: 0)),
+      child: ScaleTransition(
+        scale: exit
+            .drive(CurveTween(curve: Curves.easeOutCubic))
+            .drive(Tween(begin: 1, end: .84)),
+        child: child,
       ),
     );
   }
