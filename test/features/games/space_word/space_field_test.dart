@@ -114,7 +114,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('relative drag steers on both axes and fires through the turn', (
+  testWidgets('a field touch steers on both axes without ever firing', (
     tester,
   ) async {
     final flight =
@@ -126,11 +126,12 @@ void main() {
     final contact = await tester.startGesture(origin + const Offset(114, 292));
     await step(tester, 1);
     expect((flight.ship - initial).distance, lessThan(1));
-    expect(flight.bolts, isNotEmpty);
+    expect(flight.bolts, isEmpty);
     await contact.moveBy(const Offset(68, -93));
     await step(tester, 13);
     expect(flight.ship.dx, greaterThan(initial.dx + 40));
     expect(flight.ship.dy, lessThan(initial.dy - 55));
+    expect(flight.bolts, isEmpty);
     await contact.up();
     await tester.pumpWidget(board(flight, playing: false));
     final pausedAt = flight.ship;

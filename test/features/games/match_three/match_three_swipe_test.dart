@@ -9,6 +9,44 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../support/fake_review_session.dart';
 
 void main() {
+  for (final brightness in Brightness.values) {
+    testWidgets('swapping gems pass on opposite arcs in ${brightness.name}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: wordarcadeTheme(brightness: brightness),
+          home: MatchThreeGame(
+            session: FakeReviewSession(const [
+              ReviewItem(
+                word: Word(id: 'sun', text: 'sun', translation: 'солнце'),
+              ),
+            ]),
+            onPlayAgain: () {},
+            onExit: () {},
+            seed: 10,
+          ),
+        ),
+      );
+      final upper = find.byKey(MatchThreeKeys.piece(9));
+      final lower = find.byKey(MatchThreeKeys.piece(15));
+      final axis = tester.getCenter(upper).dx;
+      await tester.tap(find.byKey(MatchThreeKeys.cell(9)));
+      await tester.pump();
+      await tester.tap(find.byKey(MatchThreeKeys.cell(15)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 76));
+      final dx1 = tester.getCenter(upper).dx - axis;
+      final dx2 = tester.getCenter(lower).dx - axis;
+      expect(dx1.abs(), greaterThan(3));
+      expect(dx2, closeTo(-dx1, .1));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(tester.getCenter(lower).dx, closeTo(axis, .1));
+    });
+  }
   testWidgets(
     'the two gems follow a short drag, return on cancel, and continue from the finger on commit',
     (tester) async {

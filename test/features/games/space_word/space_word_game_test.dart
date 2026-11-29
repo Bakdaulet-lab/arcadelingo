@@ -22,6 +22,50 @@ const synonym = Word(id: 'synonym', text: 'lunar', translation: 'Луна');
 const vocabulary = [moon, sun, sea, cloud, imposter, synonym];
 
 void main() {
+  testWidgets(
+    'steering and the fire button have independent pointer lifetimes',
+    (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: SpaceWordGame(
+            session: FakeReviewSession([const ReviewItem(word: moon)]),
+            vocabulary: vocabulary,
+            onPlayAgain: () {},
+            onExit: () {},
+          ),
+        ),
+      );
+      await t.tap(find.byKey(SpaceWordKeys.start));
+      await t.pump();
+      final field = find.byType(SpaceField);
+      final flight = t.widget<SpaceField>(field).flight;
+      final steering = await t.startGesture(t.getCenter(field));
+      await steering.moveBy(const Offset(18, -14));
+      Future<void> frames(int count) async {
+        for (var i = 0; i < count; i++) {
+          await t.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      await frames(15);
+      expect(flight.bolts, isEmpty);
+      final fire = await t.startGesture(
+        t.getCenter(find.byKey(SpaceWordKeys.fire)),
+      );
+      expect(flight.bolts, hasLength(1));
+      final first = flight.bolts.single;
+      await frames(15);
+      expect(flight.bolts.where((bolt) => bolt != first), isNotEmpty);
+      await fire.cancel();
+      final inFlight = flight.bolts.toSet();
+      await steering.moveBy(const Offset(-10, 5));
+      await frames(20);
+      expect(flight.bolts, everyElement(isIn(inFlight)));
+      await steering.up();
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('a corrected interception records the first pick only', (
     t,
   ) async {

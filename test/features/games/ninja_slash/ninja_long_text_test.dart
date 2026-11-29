@@ -58,6 +58,12 @@ void main() {
     expect(session.reports.single.outcome.correct, isTrue);
     expect(session.reports.single.outcome.selectedAnswer, _options[1]);
     expect(session.reports.single.outcome.timeLimit, Duration.zero);
+    expect(find.byType(SlicedObject), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(
+      tester.widget<SlicedObject>(find.byType(SlicedObject)).progress,
+      greaterThan(0),
+    );
     expect(tester.takeException(), isNull);
   });
   for (final appearance in Brightness.values) {

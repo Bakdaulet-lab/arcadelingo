@@ -527,6 +527,40 @@ void main() {
   });
 
   group('Рез: след, половинки, искры', () {
+    testWidgets('клинок следует за пальцем и после попадания', (tester) async {
+      final session = await _pumpGame(tester);
+      await tester.pump(const Duration(seconds: 1));
+      final centre = _objectCenter(tester, _correctIndex(tester, 1));
+      final finger = await tester.startGesture(centre - const Offset(0, 60));
+      await finger.moveTo(centre);
+      await tester.pump(const Duration(milliseconds: 16));
+      final end = centre + const Offset(15, 65);
+      await finger.moveTo(end);
+      await finger.up();
+      await tester.pump(const Duration(milliseconds: 16));
+      final trail = tester.widget<BladeTrail>(find.byKey(NinjaKeys.trail));
+      final field = tester.getTopLeft(find.byKey(NinjaKeys.playfield));
+      expect((trail.points.last.at - (end - field)).distance, lessThan(.1));
+      expect(session.reports, hasLength(1));
+    });
+
+    testWidgets('разрезанный шар не появляется снова в той же волне', (
+      tester,
+    ) async {
+      await _pumpGame(tester);
+      await tester.pump(const Duration(seconds: 1));
+      final target = _correctIndex(tester, 1);
+      await _slice(tester, target);
+      await tester.pump(const Duration(milliseconds: 340));
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is FlyingObject && w.key == NinjaKeys.objectAt(target),
+        ),
+        findsNothing,
+      );
+      expect(find.byKey(NinjaKeys.word), findsOneWidget);
+    });
+
     testWidgets('после реза виден след жеста', (tester) async {
       await _pumpGame(tester);
       await tester.pump(const Duration(seconds: 1));
