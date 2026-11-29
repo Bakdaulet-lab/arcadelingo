@@ -14,6 +14,7 @@ const _courses = [_current, _recent, StudyCourse.englishFromSpanish];
 Future<void> _open(
   WidgetTester tester, {
   String locale = 'ru',
+  ValueChanged<StudyCourse>? onReadLevels,
   required ValueChanged<({StudyCourse course, CefrLevel level})?> receive,
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -50,11 +51,12 @@ Future<void> _open(
                           _recent.id,
                           _recent.id,
                         ],
-                        levelsFor:
-                            (course) =>
-                                course.id == 'es-en'
-                                    ? [CefrLevel.a1]
-                                    : [CefrLevel.a1, CefrLevel.b1],
+                        levelsFor: (course) {
+                          onReadLevels?.call(course);
+                          return course.id == 'es-en'
+                              ? [CefrLevel.a1]
+                              : [CefrLevel.a1, CefrLevel.b1];
+                        },
                         lastLevelFor:
                             (course) =>
                                 course.id == _recent.id ? CefrLevel.b1 : null,
@@ -79,6 +81,33 @@ Future<void> _tap(WidgetTester tester, String key) async {
 }
 
 void main() {
+  testWidgets('system Back from the catalogue returns to recent courses', (
+    tester,
+  ) async {
+    var closed = false;
+    await _open(tester, receive: (_) => closed = true);
+    await _tap(tester, 'course.add');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(closed, isFalse);
+    expect(find.byKey(const ValueKey('course.add')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(closed, isTrue);
+  });
+  testWidgets('a picker reads each deck at most once', (tester) async {
+    final reads = <String>[];
+    await _open(
+      tester,
+      receive: (_) {},
+      onReadLevels: (course) => reads.add(course.id),
+    );
+    expect(reads, isNot(contains('es-en')));
+    await _tap(tester, 'course.add');
+    await _tap(tester, 'course.ru-es');
+    await _tap(tester, 'course.level.b1');
+    expect(reads, unorderedEquals(_courses.map((c) => c.id)));
+  });
   for (final language in ['ru', 'en', 'es', 'kk']) {
     testWidgets('recent course has its last level in $language', (
       tester,
