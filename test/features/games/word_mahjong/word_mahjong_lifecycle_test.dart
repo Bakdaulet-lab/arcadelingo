@@ -86,6 +86,20 @@ void main() {
         expect(finished, 1);
 
         await tester.pump(const Duration(milliseconds: 90));
+        double tileOpacity() =>
+            tester
+                .widget<FadeTransition>(
+                  find
+                      .descendant(
+                        of: find.byKey(WordMahjongKeys.tile(0)),
+                        matching: find.byType(FadeTransition),
+                      )
+                      .first,
+                )
+                .opacity
+                .value;
+        final beforePause = tileOpacity();
+        expect(beforePause, inExclusiveRange(0, 1));
         await changeVisibility(false);
         await tester.pump(const Duration(seconds: 8));
         final summary = find.byKey(
@@ -98,6 +112,7 @@ void main() {
           reason: 'The next deal must wait for a visible board.',
         );
         await changeVisibility(true);
+        expect(tileOpacity(), closeTo(beforePause, .001));
         await tester.pump(const Duration(milliseconds: 119));
         expect(summary, findsNothing);
         await tester.pump(const Duration(milliseconds: 1));
