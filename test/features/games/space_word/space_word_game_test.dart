@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:arcadelingo/domain/review/review_contract.dart';
 import 'package:arcadelingo/domain/review/study_course.dart';
 import 'package:arcadelingo/features/games/space_word/space_field.dart';
@@ -65,6 +67,44 @@ void main() {
       await t.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('sliding off Fire disarms it and a semantic tap fires once', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: SpaceWordGame(
+          session: FakeReviewSession([const ReviewItem(word: moon)]),
+          vocabulary: vocabulary,
+          onPlayAgain: () {},
+          onExit: () {},
+        ),
+      ),
+    );
+    await t.tap(find.byKey(SpaceWordKeys.start));
+    await t.pump();
+    final button = find.byKey(SpaceWordKeys.fire);
+    final flight = t.widget<SpaceField>(find.byType(SpaceField)).flight;
+    final trigger = await t.startGesture(t.getCenter(button));
+    final first = flight.bolts.single;
+    await trigger.moveTo(t.getCenter(find.byType(SpaceField)));
+    // Wait past the repeat interval, without ever lifting the finger.
+    for (var i = 0; i < 16; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(flight.bolts, everyElement(same(first)));
+    await trigger.up();
+    expect(flight.bolts, everyElement(same(first)));
+    final node = t.getSemantics(button);
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    expect(flight.bolts.where((b) => b != first), hasLength(1));
+    final afterTap = flight.bolts.toSet();
+    for (var i = 0; i < 16; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(flight.bolts, everyElement(isIn(afterTap)));
+    await t.pumpWidget(const SizedBox());
+  });
 
   testWidgets('a corrected interception records the first pick only', (
     t,
