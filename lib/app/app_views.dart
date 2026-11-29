@@ -106,6 +106,8 @@ class PlayView extends StatelessWidget {
     required this.onSources,
     super.key,
     this.onLearn,
+    this.playLabel,
+    this.learnLabel,
     this.onChallenge,
     this.onStories,
     this.onOrderKitchen,
@@ -154,6 +156,8 @@ class PlayView extends StatelessWidget {
 
   final VoidCallback? onPlay;
 
+  final String? playLabel;
+  final String? learnLabel;
   final VoidCallback? onLearn;
   final VoidCallback? onChallenge;
   final VoidCallback? onStories;
@@ -190,6 +194,8 @@ class PlayView extends StatelessWidget {
       game: game,
       level: selectedLevel,
       ritual: ritual,
+      playLabel: playLabel,
+      learnLabel: learnLabel,
       onPlay: onPlay,
       onLearn: onLearn,
       onChallenge: onChallenge,
@@ -470,6 +476,8 @@ class _HomeActions extends StatelessWidget {
     required this.game,
     required this.level,
     required this.ritual,
+    required this.playLabel,
+    required this.learnLabel,
     required this.onPlay,
     required this.onLearn,
     required this.onChallenge,
@@ -480,6 +488,8 @@ class _HomeActions extends StatelessWidget {
   final GameEntry? game;
   final CefrLevel? level;
   final StreakView? ritual;
+  final String? playLabel;
+  final String? learnLabel;
   final VoidCallback? onPlay;
   final VoidCallback? onLearn;
   final VoidCallback? onChallenge;
@@ -546,7 +556,10 @@ class _HomeActions extends StatelessWidget {
                 size: compact ? 17 : null,
                 color: compact ? colors.primary : null,
               ),
-              label: Text(strings.learnAndPlay, textAlign: TextAlign.center),
+              label: Text(
+                learnLabel ?? strings.learnAndPlay,
+                textAlign: TextAlign.center,
+              ),
               style:
                   !compact
                       ? OutlinedButton.styleFrom(
@@ -565,10 +578,11 @@ class _HomeActions extends StatelessWidget {
                       )
                       : compactStyle,
             );
-    final playLabel = Text(
-      ritual == null
-          ? strings.play
-          : ritualCallToAction(ritual!, strings: strings),
+    final playText = Text(
+      playLabel ??
+          (ritual == null
+              ? strings.play
+              : ritualCallToAction(ritual!, strings: strings)),
       textAlign: TextAlign.center,
     );
     return Column(
@@ -650,14 +664,14 @@ class _HomeActions extends StatelessWidget {
                 ),
                 child:
                     !compact
-                        ? playLabel
+                        ? playText
                         : Row(
                           mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
                           spacing: 8,
                           children: [
                             const Icon(Icons.play_arrow_rounded, size: 18),
-                            Flexible(child: playLabel),
+                            Flexible(child: playText),
                           ],
                         ),
               ),

@@ -17,23 +17,19 @@ import 'package:arcadelingo/domain/ports/word_speech.dart';
 import 'package:arcadelingo/domain/review/review_contract.dart';
 import 'package:arcadelingo/domain/srs/leitner.dart';
 import 'package:arcadelingo/domain/streak/streak.dart';
-import 'package:arcadelingo/features/games/claw_machine/claw_machine_game.dart';
-import 'package:arcadelingo/features/games/falling_words/falling_words_run.dart';
-import 'package:arcadelingo/features/games/ninja_slash/ninja_run.dart';
 import 'package:arcadelingo/main.dart'
     show
         loadEnglishA1FromSpanishCourse,
         loadSpanishCourse,
         loadSpanishFromEnglishCourse;
-import 'package:arcadelingo/ui/word_pronunciation.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../support/claw_actions.dart';
 import '../support/course_actions.dart';
+import '../support/spanish_lesson_round.dart';
 import '../support/sqlite_for_tests.dart';
 
 final _now = DateTime(2026, 11, 19, 10);
@@ -217,12 +213,7 @@ void main() {
         };
         final previousProgress = otherCourseProgress();
         expect(deck.favorites!.load(), isEmpty);
-        // Keep one real bundled card due so the test can finish a whole round.
-        await deck.cards.save({
-          for (final item in deck.items)
-            if (item.word.id != targetId)
-              item.word.id: LeitnerCard(box: 2, due: dueTomorrow),
-        });
+        expect(deck.familiarMaterial!.load(CefrLevel.a1), isEmpty);
 
         final ports = AppPorts(
           cards: englishCards,
@@ -264,65 +255,19 @@ void main() {
           isFalse,
         );
 
-        if (id == 'claw_machine') {
-          await _tap(tester, find.byKey(AppKeys.learn));
-          expect(find.text('niño'), findsOneWidget);
-          await _tap(tester, find.byKey(WordPronunciation.buttonKey));
-          expect(find.byKey(WordPronunciation.messageKey), findsOneWidget);
-          expect(
-            tester.widget<Text>(find.byKey(WordPronunciation.messageKey)).data,
-            contains('local Spanish voice'),
-          );
-          Navigator.of(tester.element(find.byType(WordPronunciation))).pop();
-          await tester.pumpAndSettle();
-        }
-
-        await _tap(tester, find.text(title));
-        final play = find.byKey(AppKeys.play);
-        await tester.ensureVisible(play);
-        await tester.tap(play);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 350));
-        if (id == 'claw_machine') {
-          expect(find.text('boy'), findsOneWidget);
-          await spellWithClaw(tester, 'niño');
-          await tapClaw(tester, ClawKeys.next);
-        } else {
-          final ninja = id == 'ninja_slash';
-          await tester.pump(
-            ninja ? NinjaRun.windUpTime : FallingWordsRun.windUpTime,
-          );
-          await tester.pump(const Duration(milliseconds: 850));
-          expect(find.text('niño'), findsOneWidget);
-          expect(find.text('мальчик'), findsNothing);
-          final displayedDistractors = targetWord.distractors.where(
-            (option) => find.text(option).evaluate().isNotEmpty,
-          );
-          expect(
-            displayedDistractors,
-            hasLength(ninja ? NinjaRun.maxObjects - 1 : 3),
-          );
-          final answer = find.text('boy');
-          expect(answer, findsOneWidget);
-          if (ninja) {
-            final center = tester.getCenter(answer);
-            final slash = await tester.startGesture(
-              center - const Offset(30, 0),
-            );
-            await slash.moveTo(center + const Offset(30, 0));
-            await slash.up();
-          } else {
-            await tester.tap(answer);
-          }
-          await tester.pump();
-          await tester.pump(
-            ninja ? NinjaRun.correctReveal : FallingWordsRun.correctReveal,
-          );
-        }
+        final taughtIds = await playSpanishLessonRound(
+          tester,
+          deck,
+          gameTitle: title,
+          gameId: id,
+          translations: ['hello', 'mother', 'boy'],
+          missingVoiceMessage: 'local Spanish voice',
+          foreignAnswer: 'мальчик',
+        );
         final records = (await tester.runAsync(deck.answers.all))!;
-        expect(records.single.wordId, targetId);
-        expect(records.single.gameId, id);
-        expect(records.single.correct, isTrue);
+        expect(records.map((r) => r.wordId), unorderedEquals(taughtIds));
+        expect(records.map((r) => r.gameId), everyElement(id));
+        expect(records.map((r) => r.correct), everyElement(isTrue));
         expect(await tester.runAsync(englishAnswers.all), isEmpty);
         expect(await tester.runAsync(ruSpanish.answers.all), isEmpty);
         expect(await tester.runAsync(esEnglish.answers.all), isEmpty);
@@ -350,13 +295,14 @@ void main() {
               return (loaded as Ok<CourseDeck>).value;
             }))!;
         expect(await tester.runAsync(reopened.answers.all), records);
+        expect(reopened.familiarMaterial!.load(CefrLevel.a1), taughtIds);
         final reopenedCards =
             reopened.cards.load() as Ok<Map<String, LeitnerCard>>;
         expect(
           reopenedCards.value[targetId],
           schedule(
             LeitnerCard(box: 1, due: _now),
-            records.single.grade,
+            records.singleWhere((r) => r.wordId == targetId).grade,
             now: _now,
           ),
         );
@@ -375,6 +321,8 @@ void main() {
         expect(reopened.favorites!.load(), {deck.items.first.word.id});
         expect(ruSpanish.favorites!.load(), {oldSpanishFavorite});
         expect(esEnglish.favorites!.load(), isEmpty);
+        expect(ruSpanish.familiarMaterial!.load(CefrLevel.a1), isEmpty);
+        expect(esEnglish.familiarMaterial!.load(CefrLevel.a1), isEmpty);
         await tester.pumpWidget(app(reopened));
         await tester.pumpAndSettle();
         expect(find.text('Spanish · English translations'), findsOneWidget);

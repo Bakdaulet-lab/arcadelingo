@@ -30,7 +30,11 @@ List<ConfusedWordPair> findConfusedWords({
     if (target == null || answer.correct || answer.selectedAnswer == null) {
       continue;
     }
-    final picked = index.choice(answer);
+    final picked = index.choice(
+      answer.gameId,
+      answer.selectedAnswer!,
+      answer.hintsUsed,
+    );
     if (picked == null || index.shareMeaningOrSpelling(target, picked)) {
       continue;
     }
@@ -60,6 +64,34 @@ List<ConfusedWordPair> findConfusedWords({
         return first != 0 ? first : a.second.id.compareTo(b.second.id);
       });
   return List.unmodifiable(result);
+}
+
+/// Concrete wrong choices in this round. Only unambiguous labels from
+/// the vocabulary actually on the field can become a two-word exercise.
+Map<String, Word> roundConfusions({
+  required Iterable<Word> vocabulary,
+  required String gameId,
+  required Map<String, ReviewOutcome> outcomes,
+}) {
+  if (outcomes.isEmpty) return {};
+  final index = _WordIndex(vocabulary);
+  final pairs = <String, Word>{};
+  for (final entry in outcomes.entries) {
+    final target = index.byId[entry.key];
+    final outcome = entry.value;
+    final label = outcome.selectedAnswer;
+    if (target == null ||
+        label == null ||
+        outcome.correct ||
+        outcome.timedOut) {
+      continue;
+    }
+    final picked = index.choice(gameId, label, outcome.hintsUsed);
+    if (picked != null && !index.shareMeaningOrSpelling(target, picked)) {
+      pairs[target.id] = picked;
+    }
+  }
+  return pairs;
 }
 
 class _WordIndex {
@@ -93,10 +125,10 @@ class _WordIndex {
     );
   }
 
-  Word? choice(AnswerRecord answer) {
-    final label = normalizedWordLabel(answer.selectedAnswer!);
+  Word? choice(String gameId, String selectedAnswer, int hintsUsed) {
+    final label = normalizedWordLabel(selectedAnswer);
     if (label.isEmpty) return null;
-    return switch (answer.gameId) {
+    return switch (gameId) {
       'falling_words' ||
       'ninja_slash' ||
       'match_three' ||
@@ -104,7 +136,7 @@ class _WordIndex {
       'word_mahjong' => translations[label],
       'snake' => apples[label],
       'word_maze' || 'space_word' => spellings[label],
-      'active_recall' when answer.hintsUsed == 1 => spellings[label],
+      'active_recall' when hintsUsed == 1 => spellings[label],
       _ => null,
     };
   }

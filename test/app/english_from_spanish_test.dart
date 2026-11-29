@@ -18,6 +18,7 @@ import 'package:arcadelingo/domain/streak/streak.dart';
 import 'package:arcadelingo/features/games/claw_machine/claw_machine_game.dart';
 import 'package:arcadelingo/features/games/falling_words/falling_words_run.dart';
 import 'package:arcadelingo/features/games/ninja_slash/ninja_run.dart';
+import 'package:arcadelingo/features/learning/arcade_lesson_screen.dart';
 import 'package:arcadelingo/main.dart'
     show loadEnglishA1FromSpanishCourse, loadSpanishCourse;
 import 'package:drift/native.dart';
@@ -195,47 +196,76 @@ void main() {
         expect(find.text('Récord personal: 1'), findsOneWidget);
         await _tap(tester, find.text('Cancelar'));
       }
-      final play = find.byKey(AppKeys.play);
-      await tester.ensureVisible(play);
-      await tester.tap(play);
+      // All cards except fish are familiar from earlier play in this course.
+      // Learn the last new word, then finish its round alongside two reviews.
+      await _tap(tester, find.byKey(AppKeys.learn));
+      final lesson = tester.widget<ArcadeLessonScreen>(
+        find.byType(ArcadeLessonScreen),
+      );
+      expect(lesson.words.single.id, target.word.id);
+      expect(lesson.words.single.translation, 'pez');
+      await _tap(tester, find.byKey(ArcadeLessonKeys.check));
+      await _tap(tester, find.byKey(ArcadeLessonKeys.choice(0)));
+      final finish = find.byKey(ArcadeLessonKeys.finish);
+      await tester.ensureVisible(finish);
+      await tester.tap(finish);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
-      if (id == 'claw_machine') {
-        expect(find.text('pez'), findsOneWidget);
-        await spellWithClaw(tester, 'fish');
-        await tapClaw(tester, ClawKeys.next);
-      } else {
-        final ninja = id == 'ninja_slash';
-        await tester.pump(
-          ninja ? NinjaRun.windUpTime : FallingWordsRun.windUpTime,
-        );
-        await tester.pump(const Duration(milliseconds: 850));
-        expect(find.text('fish'), findsOneWidget);
-        final shown = target.distractors.where(
-          (answer) => find.text(answer).evaluate().isNotEmpty,
-        );
-        expect(shown, hasLength(ninja ? NinjaRun.maxObjects - 1 : 3));
-        final correct = find.text('pez');
-        expect(correct, findsOneWidget);
-        if (ninja) {
-          final center = tester.getCenter(correct);
-          final swipe = await tester.startGesture(center - const Offset(30, 0));
-          await swipe.moveTo(center + const Offset(30, 0));
-          await swipe.up();
+      // The production course and its serialized preference writes were
+      // created in runAsync along with the native SQLite history.
+      await tester.runAsync(() async => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      final round = [
+        target.word,
+        ...deck.items
+            .where((item) => item.word.id != target.word.id)
+            .take(2)
+            .map((item) => item.word),
+      ];
+      for (final word in round) {
+        if (id == 'claw_machine') {
+          expect(find.text(word.translation), findsOneWidget);
+          await spellWithClaw(tester, word.text);
+          await tapClaw(tester, ClawKeys.next);
         } else {
-          await tester.tap(correct);
+          final ninja = id == 'ninja_slash';
+          await tester.pump(
+            ninja ? NinjaRun.windUpTime : FallingWordsRun.windUpTime,
+          );
+          await tester.pump(const Duration(milliseconds: 850));
+          expect(find.text(word.text), findsOneWidget);
+          for (final choice in round) {
+            expect(find.text(choice.translation), findsOneWidget);
+          }
+          expect(find.text('рыба'), findsNothing);
+          final correct = find.text(word.translation);
+          if (ninja) {
+            final center = tester.getCenter(correct);
+            final swipe = await tester.startGesture(
+              center - const Offset(30, 0),
+            );
+            await swipe.moveTo(center + const Offset(30, 0));
+            await swipe.up();
+          } else {
+            await tester.tap(correct);
+          }
+          await tester.pump();
+          await tester.pump(
+            ninja ? NinjaRun.correctReveal : FallingWordsRun.correctReveal,
+          );
         }
-        await tester.pump();
-        await tester.pump(
-          ninja ? NinjaRun.correctReveal : FallingWordsRun.correctReveal,
-        );
       }
       expect(find.text('рыба'), findsNothing);
       expect(find.text('Fin de la ronda'), findsOneWidget);
-      final logged = (await tester.runAsync(deck.answers.all))!.single;
-      expect(logged.wordId, target.word.id);
-      expect(logged.gameId, id);
-      expect(logged.correct, isTrue);
+      final logged = (await tester.runAsync(deck.answers.all))!;
+      expect(
+        logged.map((record) => record.wordId),
+        round.map((word) => word.id),
+      );
+      expect(logged.map((record) => record.gameId), everyElement(id));
+      expect(logged.map((record) => record.correct), everyElement(isTrue));
+      expect(deck.familiarMaterial!.load(CefrLevel.a1), {target.word.id});
       expect(await tester.runAsync(answers.all), isEmpty);
       expect(await tester.runAsync(spanish.answers.all), isEmpty);
       expect(prefs.getString(LeitnerPrefsStore.key), before);
@@ -255,7 +285,7 @@ void main() {
       expect(find.text('Elige un juego'), findsOneWidget);
       expect(deck.favorites!.load(), {target.word.id});
       expect(prefs.getString('leitner_state.es-en'), contains(target.word.id));
-      expect(await tester.runAsync(deck.answers.all), [logged]);
+      expect(await tester.runAsync(deck.answers.all), logged);
     });
   }
 }

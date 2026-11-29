@@ -79,8 +79,7 @@ void main() {
         find.byType(ArcadeLessonScreen),
       );
       expect(lesson.words.map((w) => w.id), ['key', 'cloud', 'table']);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await tap(find.byType(BackButton));
       expect(material.load(CefrLevel.a1), isEmpty);
       await tap(find.byKey(AppKeys.play));
       await tap(find.byKey(ArcadeLessonKeys.next));
@@ -104,10 +103,8 @@ void main() {
       launch.onRoundOver();
       await tester.pumpAndSettle();
       await tap(find.text('Exit'));
-      expect(material.pendingPair(CefrLevel.a1), (
-        target: 'key',
-        picked: 'cloud',
-      ));
+      const mixup = (target: 'key', picked: 'cloud');
+      expect(material.pendingPair(CefrLevel.a1), mixup);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();

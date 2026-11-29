@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:arcadelingo/domain/kitchen/kitchen_shift.dart';
 import 'package:arcadelingo/domain/review/review_contract.dart';
 import 'package:arcadelingo/domain/review/study_course.dart';
@@ -17,6 +19,7 @@ class OrderKitchenGame extends StatefulWidget {
     required this.onExit,
     this.onShiftComplete,
     this.onReplay,
+    this.practiceOrders,
     super.key,
   });
 
@@ -25,6 +28,7 @@ class OrderKitchenGame extends StatefulWidget {
   final VoidCallback onExit;
   final VoidCallback? onShiftComplete;
   final VoidCallback? onReplay;
+  final List<KitchenOrder>? practiceOrders;
 
   @override
   State<OrderKitchenGame> createState() => _OrderKitchenGameState();
@@ -59,11 +63,16 @@ class _OrderKitchenGameState extends State<OrderKitchenGame> {
 
   void _startShift(int seed) {
     _seed = seed;
-    _orders = kitchenOrdersFor(
-      course: widget.course,
-      level: CefrLevel.a1,
-      seed: seed,
-    );
+    final practice = widget.practiceOrders;
+    _orders =
+        practice == null
+            ? kitchenOrdersFor(
+              course: widget.course,
+              level: CefrLevel.a1,
+              seed: seed,
+            )
+            : [...practice];
+    if (practice != null && seed != widget.seed) _orders.shuffle(Random(seed));
     _index = 0;
     _firstTry = 0;
     _resetCup();

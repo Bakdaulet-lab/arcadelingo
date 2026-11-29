@@ -429,6 +429,7 @@ List<KitchenOrder> kitchenOrdersFor({
   required StudyCourse course,
   required CefrLevel level,
   required int seed,
+  bool allPhrases = false,
 }) {
   if (!kitchenAvailableFor(course, level)) return const [];
   final random = Random(seed);
@@ -441,5 +442,17 @@ List<KitchenOrder> kitchenOrdersFor({
           .toList()
         ..shuffle(random);
   final contrast = [withExtra, withoutExtra]..shuffle(random);
+  if (allPhrases) {
+    final rest = [
+      ..._plain,
+      ..._withOneExtra,
+      for (final (withExtra, withoutExtra) in _contrasts) ...[
+        withExtra,
+        withoutExtra,
+      ],
+    ]..shuffle(random);
+    // Together the two tickets teach the ingredient that changes the recipe.
+    return List.unmodifiable({plain, ...contrast, ...rest});
+  }
   return List.unmodifiable([plain, ...middle.take(2), ...contrast]);
 }

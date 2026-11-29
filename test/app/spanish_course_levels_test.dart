@@ -11,6 +11,7 @@ import 'package:arcadelingo/domain/srs/leitner.dart';
 import 'package:arcadelingo/features/games/claw_machine/claw_machine_game.dart';
 import 'package:arcadelingo/features/games/falling_words/falling_words_run.dart';
 import 'package:arcadelingo/features/games/ninja_slash/ninja_run.dart';
+import 'package:arcadelingo/features/learning/arcade_lesson_screen.dart';
 import 'package:arcadelingo/main.dart'
     show loadSpanishCourse, loadSpanishFromEnglishCourse;
 import 'package:drift/native.dart';
@@ -242,11 +243,23 @@ void main() {
           }
           await _tap(tester, find.widgetWithText(ChoiceChip, levelLabel));
           await _tap(tester, find.text(title));
-          final play = find.byKey(AppKeys.play);
-          await tester.ensureVisible(play);
-          await tester.tap(play);
+          await _tap(tester, find.byKey(AppKeys.learn));
+          expect(find.text(spanish), findsOneWidget);
+          expect(find.text(translation), findsOneWidget);
+          expect(selected.familiarMaterial!.load(level), isEmpty);
+          await _tap(tester, find.byKey(ArcadeLessonKeys.check));
+          await _tap(tester, find.byKey(ArcadeLessonKeys.choice(0)));
+          final start = find.byKey(ArcadeLessonKeys.finish);
+          await tester.ensureVisible(start);
+          await tester.tap(start);
+          await tester.pump();
+          // Real course loaders create the preference store in runAsync.
+          // Let its first queued write complete before advancing the game clock.
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 350));
+          expect(selected.familiarMaterial!.load(level), {wordId});
+          expect(other.familiarMaterial!.load(level), isEmpty);
 
           if (game == 'claw_machine') {
             expect(find.text(translation), findsOneWidget);
@@ -265,12 +278,16 @@ void main() {
             for (final item in dueOutsideLevel) {
               expect(find.text(item.word.text), findsNothing);
             }
-            expect(
-              target.distractors.where(
-                (choice) => find.text(choice).evaluate().isNotEmpty,
-              ),
-              hasLength(ninja ? NinjaRun.maxObjects - 1 : 3),
-            );
+            // The last new card enters play with two familiar cards from
+            // this level. Its distractors must be their actual translations.
+            final familiarCompanions = selected.items
+                .where(
+                  (item) => item.word.level == level && item.word.id != wordId,
+                )
+                .take(2);
+            for (final item in familiarCompanions) {
+              expect(find.text(item.word.translation), findsOneWidget);
+            }
             final answer = find.text(translation);
             expect(answer, findsOneWidget);
             if (ninja) {

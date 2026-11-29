@@ -38,7 +38,7 @@ void main() {
         items: deck,
         level: CefrLevel.a1,
         familiarIds: {'b', 'removed'},
-        reviewedIds: {'a', 'other-level', 'a'},
+        reviewedIds: ['a', 'other-level', 'a'],
       );
       expect(ids(plan.knownItems), ['a', 'b']);
       expect(plan.knownItems.first.distractors, ['meaning b']);

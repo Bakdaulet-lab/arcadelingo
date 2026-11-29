@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:arcadelingo/domain/candy_delivery/candy_orders.dart';
 import 'package:arcadelingo/domain/review/review_contract.dart';
 import 'package:arcadelingo/domain/review/study_course.dart';
@@ -17,6 +19,7 @@ class CandyDeliveryGame extends StatefulWidget {
     required this.onExit,
     this.onComplete,
     this.onReplay,
+    this.practiceOrders,
     this.tilt,
     super.key,
   });
@@ -27,6 +30,7 @@ class CandyDeliveryGame extends StatefulWidget {
   final VoidCallback onExit;
   final VoidCallback? onComplete;
   final VoidCallback? onReplay;
+  final List<CandyOrder>? practiceOrders;
   final Stream<double>? tilt;
 
   @override
@@ -64,11 +68,20 @@ class _CandyDeliveryGameState extends State<CandyDeliveryGame> {
 
   void _start(int seed) {
     _seed = seed;
-    _orders = candyOrdersFor(
-      course: widget.course,
-      level: widget.level,
-      seed: seed,
-    );
+    final practice = widget.practiceOrders;
+    if (practice == null) {
+      _orders = candyOrdersFor(
+        course: widget.course,
+        level: widget.level,
+        seed: seed,
+      );
+    } else if (seed == widget.seed) {
+      _orders = practice;
+    } else {
+      final random = Random(seed);
+      _orders = [for (final order in practice) order.rearrangeRabbits(random)]
+        ..shuffle(random);
+    }
     _index = 0;
     _showTranslation = false;
     _resetField();

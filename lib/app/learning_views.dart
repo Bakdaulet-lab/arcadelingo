@@ -63,6 +63,8 @@ class MistakesReviewScreen extends StatelessWidget {
     this.onConfusions,
     this.confusionPairs,
     this.onPractisePair,
+    this.mixedUpWith = const {},
+    this.onRetryMixup,
     this.studyLanguage = 'en',
     super.key,
   }) : words = _validatedWords(words, level, allowEmpty: true),
@@ -83,12 +85,16 @@ class MistakesReviewScreen extends StatelessWidget {
     onConfusions: onConfusions,
     confusionPairs: confusionPairs,
     onPractisePair: onPractisePair,
+    mixedUpWith: mixedUpWith,
+    onRetryMixup: onRetryMixup,
   );
 
   final Map<String, ReviewOutcome> outcomes;
   final Future<void> Function()? onConfusions;
   final Future<List<ConfusedWordPair>>? confusionPairs;
   final Future<void> Function(ConfusedWordPair)? onPractisePair;
+  final Map<String, Word> mixedUpWith;
+  final Future<void> Function(Word, Word)? onRetryMixup;
 }
 
 List<Word> _validatedWords(
@@ -116,6 +122,8 @@ class _LearningDeck extends StatefulWidget {
     this.onConfusions,
     this.confusionPairs,
     this.onPractisePair,
+    this.mixedUpWith = const {},
+    this.onRetryMixup,
   });
 
   final List<Word> words;
@@ -126,6 +134,8 @@ class _LearningDeck extends StatefulWidget {
   final Future<void> Function()? onConfusions;
   final Future<List<ConfusedWordPair>>? confusionPairs;
   final Future<void> Function(ConfusedWordPair)? onPractisePair;
+  final Map<String, Word> mixedUpWith;
+  final Future<void> Function(Word, Word)? onRetryMixup;
   final Map<String, ReviewOutcome> outcomes;
 
   @override
@@ -337,6 +347,23 @@ class _LearningDeckState extends State<_LearningDeck>
                 studyLanguage: widget.studyLanguage,
                 enabled: enabled,
               ),
+              if (widget.mixedUpWith[word.id] case final other?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: FilledButton.tonalIcon(
+                    icon: const Icon(Icons.replay_rounded),
+                    label: Text(
+                      '${context.strings.practisePair}\n${word.headword} · ${other.headword}',
+                      textAlign: TextAlign.center,
+                    ),
+                    onPressed:
+                        enabled && widget.onRetryMixup != null
+                            ? () => _openFromReview(
+                              () => widget.onRetryMixup!(word, other),
+                            )
+                            : null,
+                  ),
+                ),
               if (widget.confusionPairs != null &&
                   widget.onPractisePair != null)
                 FutureBuilder<List<ConfusedWordPair>>(
@@ -350,7 +377,10 @@ class _LearningDeckState extends State<_LearningDeck>
                                   p.second.id == word.id,
                             )
                             .firstOrNull;
-                    if (pair == null) return const SizedBox.shrink();
+                    if (pair == null ||
+                        widget.mixedUpWith.containsKey(word.id)) {
+                      return const SizedBox.shrink();
+                    }
                     final other =
                         pair.first.id == word.id ? pair.second : pair.first;
                     return Padding(

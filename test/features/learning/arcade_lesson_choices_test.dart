@@ -46,7 +46,7 @@ void main() {
   testWidgets('Similar whole phrases keep distinct meanings around commas', (
     tester,
   ) async {
-    await _open(tester, const [
+    const orders = [
       Word(
         id: '1',
         text: 'Un café, sans sucre.',
@@ -57,7 +57,8 @@ void main() {
         text: 'Un café, sans lait.',
         translation: 'Кофе, без молока.',
       ),
-    ], phrases: true);
+    ];
+    await _open(tester, orders, phrases: true);
     expect(
       find.widgetWithText(OutlinedButton, 'Un café, sans lait.'),
       findsOneWidget,

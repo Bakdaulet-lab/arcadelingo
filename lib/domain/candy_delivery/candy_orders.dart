@@ -20,6 +20,15 @@ class CandyOrder {
   final String translation;
   final int target;
   final List<int> rabbits;
+
+  CandyOrder rearrangeRabbits(Random random) => CandyOrder._(
+    courseId: courseId,
+    level: level,
+    phrase: phrase,
+    translation: translation,
+    target: target,
+    rabbits: _layouts[random.nextInt(_layouts.length)],
+  );
 }
 
 bool candyAvailableFor(StudyCourse course, CefrLevel level) {
@@ -48,26 +57,35 @@ List<CandyOrder> candyOrdersFor({
   required StudyCourse course,
   required CefrLevel level,
   required int seed,
+  bool allPhrases = false,
 }) {
   if (!candyAvailableFor(course, level)) return const [];
   final random = Random(seed);
   final targets = [_scarf, _sleep, _flower]..shuffle(random);
   final layouts = [..._layouts]..shuffle(random);
+  final remaining = [
+    for (final target in targets)
+      _cues[level]!.where((cue) => cue.target == target).toList(),
+  ];
   final orders = <CandyOrder>[];
-  for (final (index, target) in targets.indexed) {
-    final options = _cues[level]!.where((cue) => cue.target == target).toList();
-    final cue = options[random.nextInt(options.length)];
-    orders.add(
-      CandyOrder._(
-        courseId: course.id,
-        level: level,
-        phrase: cue.inLanguage(course.studyLanguage),
-        translation: cue.inLanguage(course.translationLanguage),
-        target: target,
-        rabbits: layouts[index],
-      ),
-    );
-  }
+  // Deal one clue for each rabbit before returning to the first. This also
+  // keeps the first lesson playable with three visibly different recipients.
+  do {
+    for (final options in remaining) {
+      if (options.isEmpty) continue;
+      final cue = options.removeAt(random.nextInt(options.length));
+      orders.add(
+        CandyOrder._(
+          courseId: course.id,
+          level: level,
+          phrase: cue.inLanguage(course.studyLanguage),
+          translation: cue.inLanguage(course.translationLanguage),
+          target: cue.target,
+          rabbits: layouts[orders.length % layouts.length],
+        ),
+      );
+    }
+  } while (allPhrases && remaining.any((options) => options.isNotEmpty));
   return List.unmodifiable(orders);
 }
 

@@ -3,6 +3,7 @@ import 'package:arcadelingo/domain/ports/card_store.dart';
 import 'package:arcadelingo/domain/ports/custom_words_store.dart';
 import 'package:arcadelingo/domain/ports/daily_word_store.dart';
 import 'package:arcadelingo/domain/ports/event_log.dart';
+import 'package:arcadelingo/domain/ports/familiar_material_store.dart';
 import 'package:arcadelingo/domain/ports/favorites_store.dart';
 import 'package:arcadelingo/domain/ports/streak_store.dart';
 import 'package:arcadelingo/domain/ports/word_sets_store.dart';
@@ -20,6 +21,7 @@ class CourseDeck {
     required this.streaks,
     this.events = const NoopEventLog(),
     this.favorites,
+    this.familiarMaterial,
     this.customWords,
     this.wordSets,
     this.dailyWord,
@@ -33,6 +35,7 @@ class CourseDeck {
   final StreakStore streaks;
   final EventLog events;
   final FavoritesStore? favorites;
+  final FamiliarMaterialStore? familiarMaterial;
   final CustomWordsStore? customWords;
   final WordSetsStore? wordSets;
   final DailyWordStore? dailyWord;

@@ -27,6 +27,7 @@ import 'package:arcadelingo/app/daily_word_route.dart';
 import 'package:arcadelingo/app/dictionary_view.dart';
 import 'package:arcadelingo/app/games.dart';
 import 'package:arcadelingo/app/learning_views.dart';
+import 'package:arcadelingo/app/phrase_lesson.dart';
 import 'package:arcadelingo/app/progress_view.dart';
 import 'package:arcadelingo/app/settings_view.dart';
 import 'package:arcadelingo/app/story_game.dart';
@@ -39,6 +40,7 @@ import 'package:arcadelingo/domain/events/app_event.dart';
 import 'package:arcadelingo/domain/kitchen/kitchen_shift.dart';
 import 'package:arcadelingo/domain/learning/confused_words.dart';
 import 'package:arcadelingo/domain/learning/custom_review_items.dart';
+import 'package:arcadelingo/domain/learning/familiar_word_plan.dart';
 import 'package:arcadelingo/domain/learning/learning_plan.dart';
 import 'package:arcadelingo/domain/learning/mistake_review_observer.dart';
 import 'package:arcadelingo/domain/ports/challenge_records.dart';
@@ -58,6 +60,7 @@ import 'package:arcadelingo/domain/usecases/count_played_day.dart';
 import 'package:arcadelingo/domain/usecases/start_session.dart';
 import 'package:arcadelingo/features/games/candy_delivery/candy_delivery_game.dart';
 import 'package:arcadelingo/features/games/order_kitchen/order_kitchen_game.dart';
+import 'package:arcadelingo/features/learning/arcade_lesson_screen.dart';
 import 'package:arcadelingo/features/recall/recall_screen.dart';
 import 'package:arcadelingo/ui/app_strings.dart';
 import 'package:arcadelingo/ui/arcade_choice_dialog.dart';
@@ -296,6 +299,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   CefrLevel _selectedLevel = CefrLevel.a1;
   List<SituationStory> _stories = const [];
   bool _preparingLearning = false;
+  Future<void>? _savingMixup;
   bool _recallOpen = false;
   bool _orderGameOpen = false;
   bool _selectingCourse = false;
@@ -406,59 +410,113 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _openKitchen() {
     final course = widget.course;
-    return _openOrderGame(
-      'order_kitchen',
-      (seed, finish, replay, exit) => OrderKitchenGame(
-        course: course,
-        seed: seed,
-        onShiftComplete: finish,
-        onReplay: replay,
-        onExit: exit,
-      ),
+    return _openOrderGame<KitchenOrder>(
+      gameId: 'order_kitchen',
+      title: context.strings.orderKitchen,
+      roundSize: 5,
+      catalog:
+          (seed) => kitchenOrdersFor(
+            course: course,
+            level: CefrLevel.a1,
+            seed: seed,
+            allPhrases: true,
+          ),
+      phrase: (order) => order.phrase(course.studyLanguage),
+      translation: (order) => order.phrase(course.translationLanguage),
+      buildGame:
+          (seed, orders, finish, replay, exit) => OrderKitchenGame(
+            course: course,
+            seed: seed,
+            practiceOrders: orders,
+            onShiftComplete: finish,
+            onReplay: replay,
+            onExit: exit,
+          ),
     );
   }
 
   Future<void> _openCandyDelivery() {
     final course = widget.course;
     final level = _selectedLevel;
-    return _openOrderGame(
-      'candy_delivery',
-      (seed, finish, replay, exit) => CandyDeliveryGame(
-        course: course,
-        level: level,
-        seed: seed,
-        onComplete: finish,
-        onReplay: replay,
-        onExit: exit,
-      ),
+    return _openOrderGame<CandyOrder>(
+      gameId: 'candy_delivery',
+      title: context.strings.candyDelivery,
+      roundSize: 3,
+      catalog:
+          (seed) => candyOrdersFor(
+            course: course,
+            level: level,
+            seed: seed,
+            allPhrases: true,
+          ),
+      phrase: (order) => order.phrase,
+      translation: (order) => order.translation,
+      buildGame:
+          (seed, orders, finish, replay, exit) => CandyDeliveryGame(
+            course: course,
+            level: level,
+            seed: seed,
+            practiceOrders: orders,
+            onComplete: finish,
+            onReplay: replay,
+            onExit: exit,
+          ),
     );
   }
 
-  Future<void> _openOrderGame(
-    String gameId,
-    Widget Function(
+  Future<void> _openOrderGame<T>({
+    required String gameId,
+    required String title,
+    required int roundSize,
+    required List<T> Function(int) catalog,
+    required String Function(T) phrase,
+    required String Function(T) translation,
+    required Widget Function(
       int seed,
+      List<T>? orders,
       VoidCallback finish,
       VoidCallback replay,
       VoidCallback exit,
     )
     buildGame,
-  ) async {
+  }) async {
     if (_orderGameOpen) return;
     final course = widget.course;
     final seed = widget.now().microsecondsSinceEpoch;
     final navigator = Navigator.of(context);
     var shift = 1;
     var finished = false;
+    var started = false;
     String sessionId() => '$gameId.$seed.$shift';
     _orderGameOpen = true;
-    _record(AppEventKind.roundStart, sessionId: sessionId());
     try {
+      List<T>? orders;
+      final material = widget.ports.familiarMaterial;
+      if (material != null) {
+        orders = await preparePhraseGame(
+          context: context,
+          course: course,
+          level: _selectedLevel,
+          gameId: gameId,
+          title: title,
+          roundSize: roundSize,
+          orders: catalog(seed),
+          phrase: phrase,
+          translation: translation,
+          material: material,
+          speech: widget.ports.speech,
+          autoSpeak: widget.preferences.soundOn,
+        );
+        if (orders == null || !mounted) return;
+      }
+      started = true;
+      _record(AppEventKind.roundStart, sessionId: sessionId());
       await navigator.push<void>(
         MaterialPageRoute<void>(
           builder:
               (_) => buildGame(
                 seed,
+                orders,
                 () {
                   if (finished) return;
                   finished = true;
@@ -476,7 +534,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     } finally {
       _orderGameOpen = false;
       if (mounted && widget.course.id == course.id) {
-        if (!finished) {
+        if (started && !finished) {
           _record(AppEventKind.roundAbandon, sessionId: sessionId());
         }
         _refreshRitual();
@@ -498,13 +556,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               level: level,
               stories: stories,
               playStage: (story, stage) async {
+                final stageItems =
+                    stage == 0 ? story.firstRound : story.secondRound;
+                final pool =
+                    ports.familiarMaterial == null
+                        ? stageItems
+                        : await _prepareMaterial(
+                          stageItems,
+                          level,
+                          learnMore: true,
+                        );
+                if (pool == null || !context.mounted) return false;
                 final completed = await playStoryStage(
                   context,
                   ports: ports,
                   course: course,
                   level: level,
                   stage: stage,
-                  items: stage == 0 ? story.firstRound : story.secondRound,
+                  items: pool,
                   now: now,
                 );
                 if (completed && mounted && widget.course.id == course.id) {
@@ -607,11 +676,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         widget.games
             .where((game) => game.id == fallingWordsEntry.id)
             .firstOrNull;
+    final material = widget.ports.familiarMaterial;
+    final homePlan = material == null ? null : _wordPlanForHome();
+    final known = homePlan?.hasKnownWords ?? false;
     return failure == null
         ? PlayView(
           onPlay: _hasWordsForLevel ? _start : null,
+          playLabel: known ? context.strings.playFamiliar() : null,
+          learnLabel:
+              known
+                  ? context.strings.learnMore(homePlan!.nextWords.length)
+                  : null,
           onLearn:
-              _hasWordsForLevel && !_preparingLearning
+              _hasWordsForLevel &&
+                      !_preparingLearning &&
+                      (material == null ||
+                          (known && homePlan!.nextWords.isNotEmpty))
                   ? () => _start(learning: true)
                   : null,
           onChallenge:
@@ -845,6 +925,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
     if (choice != null && mounted) {
       var replay = false;
+      var introduce = widget.ports.familiarMaterial != null;
       do {
         replay = false;
         await _startRound(
@@ -853,9 +934,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           items: items,
           vocabulary: vocabulary,
           practiceAll: true,
+          learning: introduce,
           listeningMode: choice.listening,
           onReplay: () => replay = true,
         );
+        introduce = false;
       } while (mounted && replay);
     }
   }
@@ -1148,8 +1231,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mode == ArcadeChallenge.continuous) {
       _start(chosenGame: game, chosenLevel: key.level, continuous: true);
     } else if (records != null) {
-      final items = _levelItems(key.level, _customItems(key.level));
-      _launchChallenge(game, mode, key, items, records);
+      await _startChallengeRound(game, mode, key, records);
+    }
+  }
+
+  Future<void> _startChallengeRound(
+    GameEntry game,
+    ArcadeChallenge mode,
+    ChallengeKey key,
+    ChallengeRecords records,
+  ) async {
+    final items = _levelItems(key.level, _customItems(key.level));
+    final pool =
+        widget.ports.familiarMaterial == null
+            ? items
+            : await _prepareMaterial(items, key.level);
+    if (mounted && pool != null) {
+      _launchChallenge(game, mode, key, pool, records);
     }
   }
 
@@ -1183,7 +1281,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         vocabulary: items,
         mistakes: mistakes,
         level: key.level,
-        onReplay: () => _launchChallenge(game, mode, key, items, records),
+        onReplay: () => _startChallengeRound(game, mode, key, records),
         onChallengeComplete:
             (score) => ChallengeRecordLine(
               best: records.submit(key, score, mode: game.challengeRecordMode),
@@ -1191,6 +1289,110 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
     );
   }
+
+  FamiliarWordPlan? _wordPlanForHome() {
+    final cards = widget.ports.cards.load();
+    if (cards is! Ok<Map<String, LeitnerCard>>) return null;
+    return FamiliarWordPlan.build(
+      items: _levelItems(_selectedLevel, _customItems(_selectedLevel)),
+      level: _selectedLevel,
+      familiarIds: widget.ports.familiarMaterial!.load(_selectedLevel),
+      reviewedIds: cards.value.keys,
+    );
+  }
+
+  Future<bool> _showWordLesson(
+    List<Word> words,
+    CefrLevel level, {
+    bool quickRecall = false,
+    String? completionLabel,
+  }) async =>
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(
+          builder:
+              (lessonContext) => ArcadeLessonScreen(
+                words: words,
+                course: widget.course,
+                level: level,
+                speech: widget.ports.speech,
+                autoSpeak: widget.preferences.soundOn,
+                startWithRecall: quickRecall,
+                completionLabel: completionLabel,
+                onComplete: () => Navigator.of(lessonContext).pop(true),
+              ),
+        ),
+      ) ==
+      true;
+
+  Future<List<ReviewItem>?> _prepareMaterial(
+    List<ReviewItem> items,
+    CefrLevel level, {
+    bool learnMore = false,
+  }) async {
+    if (_preparingLearning) return null;
+    final store = widget.ports.familiarMaterial!;
+    final course = widget.course.id;
+    bool stillHere() =>
+        mounted && widget.course.id == course && _selectedLevel == level;
+    final cards = widget.ports.cards.load();
+    if (cards case Err(:final failure)) {
+      setState(() => _stateFailure = failure);
+      return null;
+    }
+    final plan = FamiliarWordPlan.build(
+      items: items,
+      level: level,
+      familiarIds: store.load(level),
+      reviewedIds: (cards as Ok<Map<String, LeitnerCard>>).value.keys,
+    );
+    setState(() => _preparingLearning = true);
+    try {
+      if (_savingMixup != null) await _savingMixup;
+      if (!stillHere()) return null;
+      final pending = store.pendingPair(level);
+      if (pending != null) {
+        final target =
+            items.where((i) => i.word.id == pending.target).firstOrNull?.word;
+        final picked =
+            items.where((i) => i.word.id == pending.picked).firstOrNull?.word;
+        if (target != null &&
+            picked != null &&
+            target.level == level &&
+            picked.level == level) {
+          final completed = await _showWordLesson(
+            [target, picked],
+            level,
+            quickRecall: true,
+          );
+          if (!completed || !stillHere()) return null;
+          if (!await store.savePendingPair(level, null)) {
+            if (stillHere()) _showLessonSaveError();
+            return null;
+          }
+        }
+      }
+      if (!stillHere()) return null;
+      if ((learnMore || !plan.hasKnownWords) && plan.nextWords.isNotEmpty) {
+        final completed = await _showWordLesson(plan.nextWords, level);
+        if (!completed || !stillHere()) return null;
+        if (!await store.introduce(
+          level,
+          plan.nextWords.map((word) => word.id),
+        )) {
+          if (stillHere()) _showLessonSaveError();
+          return null;
+        }
+        return stillHere() ? plan.lessonItems : null;
+      }
+      return plan.hasKnownWords ? plan.knownItems : null;
+    } finally {
+      if (mounted) setState(() => _preparingLearning = false);
+    }
+  }
+
+  void _showLessonSaveError() => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(context.strings.lessonSaveFailed)));
 
   /// Тап «Играть»: собрать партию и показать её.
   ///
@@ -1228,7 +1430,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         vocabulary: items,
         onReplay:
             () => _start(
-              learning: learning,
+              learning: learning && widget.ports.familiarMaterial == null,
               listeningMode: listeningMode,
               continuous: continuous,
               chosenGame: game,
@@ -1254,7 +1456,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     var latest = <String, LeitnerCard>{};
     var roundItems = items;
     final target = game.roundLimit ?? sessionTarget;
-    if (learning) {
+    if (widget.ports.familiarMaterial != null) {
+      final prepared = await _prepareMaterial(
+        items,
+        level,
+        learnMore: learning,
+      );
+      if (prepared == null || !mounted) return;
+      roundItems = prepared;
+      vocabulary = prepared;
+      practiceAll = true;
+    } else if (learning) {
       switch (widget.ports.cards.load()) {
         case Err(:final failure):
           setState(() => _stateFailure = failure);
@@ -1337,6 +1549,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Сбрасывает **оба** документа прогресса. Серия — это прогресс, и
   /// оставить её после «Сбросить прогресс» значило бы сбросить наполовину.
   Future<void> _reset() async {
+    final store = widget.ports.familiarMaterial;
+    if (store != null && !await store.reset()) {
+      if (mounted) _showLessonSaveError();
+      return;
+    }
     await widget.ports.cards.reset();
     await widget.ports.streaks.reset();
     if (!mounted) return;
@@ -1373,6 +1590,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // ухода игра не сообщает, и не сообщать — правильно, потому что
     // отсутствие конца и есть весь признак.
     var finished = false;
+
+    final material = widget.ports.familiarMaterial;
+    late final mixups = roundConfusions(
+      vocabulary: vocabulary.map((item) => item.word),
+      gameId: game.id,
+      outcomes: mistakes.outcomes,
+    );
 
     // Сессия, пустая с самого начала: игра покажет «на сегодня всё». Это
     // тоже законченный раунд — человек пришёл и сделал всё, что система
@@ -1426,6 +1650,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       MaterialPageRoute<void>(
                         builder:
                             (context) => MistakesReviewScreen(
+                              mixedUpWith: material == null ? const {} : mixups,
+                              onRetryMixup:
+                                  (target, picked) => _showWordLesson(
+                                    [target, picked],
+                                    level,
+                                    quickRecall: true,
+                                    completionLabel:
+                                        context.strings.reviewMistakes,
+                                  ),
                               confusionPairs:
                                   mistakes.mistakes.isEmpty ? null : pairs,
                               onConfusions:
@@ -1451,7 +1684,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   );
                 },
                 onRoundOver: () {
+                  if (finished) return;
                   finished = true;
+                  final pair =
+                      material == null ? null : mixups.entries.firstOrNull;
+                  if (pair != null) {
+                    final reminder = (target: pair.key, picked: pair.value.id);
+                    _savingMixup = material!
+                        .savePendingPair(level, reminder)
+                        .then((saved) {
+                          if (!saved && mounted) _showLessonSaveError();
+                        });
+                  }
                   _finishRound(sessionId);
                 },
                 // Вход «На слух» — явный запрос на произношение, как в словаре.

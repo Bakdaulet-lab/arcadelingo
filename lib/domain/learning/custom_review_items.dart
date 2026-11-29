@@ -28,6 +28,7 @@ List<ReviewItem> buildWordSetReviewItems({
   required Iterable<Word> vocabulary,
   required Iterable<String> wordIds,
   required CefrLevel level,
+  Iterable<String> Function(Word word)? preferredChoices,
 }) {
   final byId = {
     for (final word in vocabulary)
@@ -42,6 +43,7 @@ List<ReviewItem> buildWordSetReviewItems({
     targets: selected,
     alternatives: selected,
     vocabulary: byId.values,
+    preferredChoices: preferredChoices,
   );
 }
 
@@ -49,6 +51,7 @@ List<ReviewItem> _buildItems({
   required List<Word> targets,
   required List<Word> alternatives,
   required Iterable<Word> vocabulary,
+  Iterable<String> Function(Word word)? preferredChoices,
 }) {
   final meaningsBySpelling = <String, Set<String>>{};
   for (final word in vocabulary) {
@@ -56,18 +59,43 @@ List<ReviewItem> _buildItems({
         .putIfAbsent(normalizedWordLabel(word.text), () => {})
         .addAll(translationMeanings(word.translation));
   }
+  final allowedLabels = {
+    if (preferredChoices != null)
+      for (final word in alternatives)
+        normalizedWordLabel(word.translation): word,
+  };
+  Iterable<Word> orderedChoices(int index, Word target) sync* {
+    if (preferredChoices == null) {
+      yield* alternatives;
+      return;
+    }
+    for (final label in preferredChoices(target)) {
+      final match = allowedLabels[normalizedWordLabel(label)];
+      if (match != null) yield match;
+    }
+    // Start at a different place for each question. Otherwise the same first
+    // three translations become recognisable as decoys across a large deck.
+    for (var offset = 1; offset <= alternatives.length; offset++) {
+      yield alternatives[(index + offset) % alternatives.length];
+    }
+  }
+
   return [
-    for (final word in targets)
+    for (final (index, word) in targets.indexed)
       ReviewItem(
         word: word,
-        distractors: _choices(word, alternatives, meaningsBySpelling),
+        distractors: _choices(
+          word,
+          orderedChoices(index, word),
+          meaningsBySpelling,
+        ),
       ),
   ];
 }
 
 List<String> _choices(
   Word target,
-  List<Word> vocabulary,
+  Iterable<Word> vocabulary,
   Map<String, Set<String>> meaningsBySpelling,
 ) {
   final used = {...meaningsBySpelling[normalizedWordLabel(target.text)]!};

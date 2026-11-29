@@ -11,6 +11,8 @@ class WordPronunciation extends StatefulWidget {
     required this.speech,
     this.studyLanguage = 'en',
     this.enabled = true,
+    this.autoPlay = false,
+    this.secondText,
     super.key,
   });
 
@@ -21,6 +23,10 @@ class WordPronunciation extends StatefulWidget {
   final WordSpeech speech;
   final String studyLanguage;
   final bool enabled;
+  final bool autoPlay;
+
+  /// When supplied, play this word after the first utterance completes.
+  final String? secondText;
 
   @override
   State<WordPronunciation> createState() => _WordPronunciationState();
@@ -36,6 +42,11 @@ class _WordPronunciationState extends State<WordPronunciation>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.autoPlay) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isCurrent(_request)) unawaited(_speak());
+      });
+    }
   }
 
   @override
@@ -82,8 +93,13 @@ class _WordPronunciationState extends State<WordPronunciation>
     });
     await widget.speech.stop();
     if (!_isCurrent(request)) return;
-    final result = await widget.speech.speak(widget.text);
+    var result = await widget.speech.speak(widget.text);
     if (!_isCurrent(request)) return;
+    final second = widget.secondText;
+    if (result == SpeechResult.completed && second != null) {
+      result = await widget.speech.speak(second);
+      if (!_isCurrent(request)) return;
+    }
     setState(() {
       _speaking = false;
       _message = switch (result) {
@@ -105,7 +121,10 @@ class _WordPronunciationState extends State<WordPronunciation>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
-          label: context.strings.pronounce(widget.text),
+          label:
+              widget.secondText == null
+                  ? context.strings.pronounce(widget.text)
+                  : context.strings.lessonListenBoth,
           child: OutlinedButton(
             key: WordPronunciation.buttonKey,
             onPressed: widget.enabled ? _speak : null,
@@ -123,7 +142,9 @@ class _WordPronunciationState extends State<WordPronunciation>
                     const SizedBox(width: 10),
                     Flexible(
                       child: Text(
-                        _speaking
+                        widget.secondText != null
+                            ? context.strings.lessonListenBoth
+                            : _speaking
                             ? context.strings.listenAgain
                             : context.strings.listen,
                         textAlign: TextAlign.center,

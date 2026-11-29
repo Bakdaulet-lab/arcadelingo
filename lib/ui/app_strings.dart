@@ -7,6 +7,7 @@ import 'package:arcadelingo/ui/campfire_stage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+part 'arcade_lesson_strings.dart';
 part 'candy_delivery_strings.dart';
 part 'course_picker_strings.dart';
 part 'space_word_strings.dart';
