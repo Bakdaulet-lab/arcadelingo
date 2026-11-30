@@ -84,6 +84,7 @@ void main() {
         await tester.tap(find.text('луна'));
         await tester.pump();
         expect(finished, 1);
+        expect(session.reports.single.displayedChoices, ['луна']);
 
         await tester.pump(const Duration(milliseconds: 90));
         double tileOpacity() =>

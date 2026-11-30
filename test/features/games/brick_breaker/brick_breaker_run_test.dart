@@ -41,6 +41,7 @@ void main() {
     run.advance(const Duration(seconds: 6));
     expect(session.reports.single.outcome.correct, isTrue);
     expect(session.reports.single.outcome.selectedAnswer, 'вода');
+    expect(session.reports.single.outcome.displayedChoices, run.choices);
     expect(run.balls, hasLength(3));
     run.abandon();
     expect(session.reports, hasLength(1));

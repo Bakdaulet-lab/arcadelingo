@@ -86,6 +86,7 @@ void main() {
         );
         await enterMazeGate(tester, index);
         expect(session.reports.single.outcome.correct, correct);
+        expect(session.reports.single.outcome.displayedChoices, answers);
         expect(find.byKey(MazeKeys.next), findsNothing);
         expect(
           tester.widget<Text>(find.byKey(MazeKeys.word)).data,

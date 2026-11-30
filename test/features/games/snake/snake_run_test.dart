@@ -190,6 +190,7 @@ void main() {
   test('wrong apple pauses and records learning feedback without growth', () {
     final session = _BoardSession([_key]);
     final run = _newRun(session);
+    final labels = [for (final apple in run.apples) apple.word.text];
     final wrongApple = run.apples.singleWhere(
       (apple) => apple.cell == (x: 8, y: 9),
     );
@@ -206,6 +207,8 @@ void main() {
     expect(run.answerCorrect, isFalse);
     expect(session.reportedWords, [_key]);
     expect(session.outcomes.single.correct, isFalse);
+    expect(session.outcomes.single.displayedChoices, labels);
+    expect(session.outcomes.single.displayedAnswer, wrongApple.word.text);
     expect(
       session.outcomes.single.selectedAnswer,
       '${wrongApple.word.text} — ${wrongApple.word.translation}',

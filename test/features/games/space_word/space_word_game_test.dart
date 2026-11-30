@@ -142,6 +142,7 @@ void main() {
     field.onEvent(FlightEvent(wrong));
     await t.pump();
     expect(session.reports.single.outcome.selectedAnswer, field.labels[wrong]);
+    expect(session.reports.single.outcome.displayedChoices, field.labels);
     expect(session.reports.single.outcome.correct, isFalse);
     field.onEvent(FlightEvent(field.labels.indexOf('luna')));
     await t.pump();

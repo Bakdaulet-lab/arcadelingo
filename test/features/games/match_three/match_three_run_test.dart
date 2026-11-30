@@ -236,6 +236,7 @@ void main() {
     final wrong = run.choices.firstWhere((value) => value != 'ключ');
     expect(run.answer(wrong, Duration.zero), isTrue);
     expect(session.reports.single.outcome.selectedAnswer, wrong);
+    expect(session.reports.single.outcome.displayedChoices, run.choices);
     expect(session.reports.single.outcome.correct, isFalse);
     expect(run.score, scoreBefore);
     run.advance();
