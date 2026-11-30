@@ -205,6 +205,10 @@ class SnakeRun {
       ReviewOutcome.untimed(
         correct: answerCorrect,
         responseTime: elapsed,
+        displayedChoices: List.unmodifiable(
+          _apples.map((entry) => entry.word.text),
+        ),
+        displayedAnswer: apple.word.text,
         selectedAnswer:
             answerCorrect
                 ? apple.word.text

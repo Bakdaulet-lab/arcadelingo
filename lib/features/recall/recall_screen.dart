@@ -7,6 +7,7 @@ import 'package:arcadelingo/ui/arcade_answer_feedback.dart';
 import 'package:arcadelingo/ui/arcade_letter_wrap.dart';
 import 'package:arcadelingo/ui/arcade_page.dart';
 import 'package:arcadelingo/ui/arcade_panel.dart';
+import 'package:arcadelingo/ui/round_card_report_action.dart';
 import 'package:arcadelingo/ui/theme.dart';
 import 'package:flutter/material.dart';
 
@@ -74,11 +75,14 @@ class _RecallScreenState extends State<RecallScreen> {
   void _submit(String answer, {required bool correct}) {
     if (_phase != _Phase.choices && _phase != _Phase.spelling) return;
     final assisted = _phase == _Phase.choices;
+    final exercise = _exercise!;
     _timeReading.stop();
     final outcome = ReviewOutcome.untimed(
       correct: correct,
       responseTime: _timeReading.elapsed,
       selectedAnswer: answer,
+      displayedAnswer: assisted ? answer : exercise.slots.join(),
+      displayedChoices: assisted ? exercise.choices : exercise.tiles,
       hintsUsed: assisted ? 1 : 0,
     );
     widget.session.report(outcome);
@@ -134,6 +138,7 @@ class _RecallScreenState extends State<RecallScreen> {
                 onPressed: widget.onExit,
                 child: Text(strings.done),
               ),
+              const RoundCardReportAction(),
             ] else ...[
               Text(
                 strings.wordNumber(number, total),

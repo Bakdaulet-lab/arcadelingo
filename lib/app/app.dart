@@ -20,6 +20,7 @@ import 'dart:math';
 import 'package:arcadelingo/app/app_ports.dart';
 import 'package:arcadelingo/app/app_views.dart';
 import 'package:arcadelingo/app/attribution_view.dart';
+import 'package:arcadelingo/app/card_reports_view.dart';
 import 'package:arcadelingo/app/confused_words_view.dart';
 import 'package:arcadelingo/app/course_picker.dart';
 import 'package:arcadelingo/app/courses.dart';
@@ -29,6 +30,7 @@ import 'package:arcadelingo/app/games.dart';
 import 'package:arcadelingo/app/learning_views.dart';
 import 'package:arcadelingo/app/phrase_lesson.dart';
 import 'package:arcadelingo/app/progress_view.dart';
+import 'package:arcadelingo/app/round_card_reports.dart';
 import 'package:arcadelingo/app/settings_view.dart';
 import 'package:arcadelingo/app/story_game.dart';
 import 'package:arcadelingo/app/story_views.dart';
@@ -595,13 +597,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final course = widget.course;
     final items = _levelItems(level, _customItems(level));
     if (items.isEmpty) return;
+    final observer = MistakeReviewObserver(level: level);
+    final reports = RoundCardReports(
+      course: course,
+      level: level,
+      observer: observer,
+      store: widget.ports.cardReports,
+    );
     final started = StartSession(
       cards: widget.ports.cards,
       streaks: widget.ports.streaks,
       now: widget.now,
       target: 5,
       answerLog: widget.ports.answers,
-    )(items: items, level: level, gameId: 'active_recall', practiceAll: true);
+    )(
+      items: items,
+      level: level,
+      gameId: 'active_recall',
+      practiceAll: true,
+      observers: [if (widget.ports.cardReports != null) observer],
+    );
     final ReviewSession session;
     switch (started) {
       case Err(:final failure):
@@ -618,7 +633,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _record(AppEventKind.roundStart, sessionId: sessionId);
     try {
       await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
+        reports.route(
           builder:
               (context) => RecallScreen(
                 session: session,
@@ -792,11 +807,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _openProgress() {
     final navigator = Navigator.of(context);
     final favorites = widget.ports.favorites;
+    final reports = widget.ports.cardReports;
+    final course = widget.course;
+    final level = _selectedLevel;
     unawaited(
       navigator.push(
         MaterialPageRoute<void>(
           builder:
               (context) => ProgressScreen(
+                onCardReports:
+                    reports == null
+                        ? null
+                        : () => navigator.push<void>(
+                          MaterialPageRoute(
+                            builder:
+                                (_) => SavedCardReportsScreen(
+                                  course: course,
+                                  level: level,
+                                  store: reports,
+                                ),
+                          ),
+                        ),
                 answers: widget.ports.answers,
                 cards: widget.ports.cards,
                 streaks: widget.ports.streaks,
@@ -1597,6 +1628,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       gameId: game.id,
       outcomes: mistakes.outcomes,
     );
+    final reports = RoundCardReports(
+      course: widget.course,
+      level: level,
+      observer: mistakes,
+      store: widget.ports.cardReports,
+    );
 
     // Сессия, пустая с самого начала: игра покажет «на сегодня всё». Это
     // тоже законченный раунд — человек пришёл и сделал всё, что система
@@ -1608,7 +1645,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     await navigator.push(
-      MaterialPageRoute<void>(
+      reports.route(
         builder:
             (context) => game.build(
               GameLaunch(
@@ -1650,6 +1687,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       MaterialPageRoute<void>(
                         builder:
                             (context) => MistakesReviewScreen(
+                              reportActions: reports.mistakeActions(context),
                               mixedUpWith: material == null ? const {} : mixups,
                               onRetryMixup:
                                   (target, picked) => _showWordLesson(

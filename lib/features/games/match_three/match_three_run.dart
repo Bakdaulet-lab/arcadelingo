@@ -128,6 +128,7 @@ class MatchThreeRun {
         correct: answerCorrect,
         responseTime: elapsed,
         selectedAnswer: value,
+        displayedChoices: List.unmodifiable(choices),
       ),
     );
     return true;

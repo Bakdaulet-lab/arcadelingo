@@ -446,11 +446,13 @@ class BrickBreakerRun {
             responseTime: deadline,
             timeLimit: deadline,
             timedOut: true,
+            displayedChoices: List.unmodifiable(choices),
           )
           : ReviewOutcome.untimed(
             correct: caughtCorrect,
             responseTime: _answerTime,
             selectedAnswer: lastAnswer,
+            displayedChoices: List.unmodifiable(choices),
           ),
     );
   }

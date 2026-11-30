@@ -64,6 +64,7 @@ class MistakesReviewScreen extends StatelessWidget {
     this.confusionPairs,
     this.onPractisePair,
     this.mixedUpWith = const {},
+    this.reportActions = const {},
     this.onRetryMixup,
     this.studyLanguage = 'en',
     super.key,
@@ -86,6 +87,7 @@ class MistakesReviewScreen extends StatelessWidget {
     confusionPairs: confusionPairs,
     onPractisePair: onPractisePair,
     mixedUpWith: mixedUpWith,
+    reportActions: reportActions,
     onRetryMixup: onRetryMixup,
   );
 
@@ -94,6 +96,7 @@ class MistakesReviewScreen extends StatelessWidget {
   final Future<List<ConfusedWordPair>>? confusionPairs;
   final Future<void> Function(ConfusedWordPair)? onPractisePair;
   final Map<String, Word> mixedUpWith;
+  final Map<String, Future<void> Function()> reportActions;
   final Future<void> Function(Word, Word)? onRetryMixup;
 }
 
@@ -123,6 +126,7 @@ class _LearningDeck extends StatefulWidget {
     this.confusionPairs,
     this.onPractisePair,
     this.mixedUpWith = const {},
+    this.reportActions = const {},
     this.onRetryMixup,
   });
 
@@ -135,6 +139,7 @@ class _LearningDeck extends StatefulWidget {
   final Future<List<ConfusedWordPair>>? confusionPairs;
   final Future<void> Function(ConfusedWordPair)? onPractisePair;
   final Map<String, Word> mixedUpWith;
+  final Map<String, Future<void> Function()> reportActions;
   final Future<void> Function(Word, Word)? onRetryMixup;
   final Map<String, ReviewOutcome> outcomes;
 
@@ -347,6 +352,13 @@ class _LearningDeckState extends State<_LearningDeck>
                 studyLanguage: widget.studyLanguage,
                 enabled: enabled,
               ),
+              if (widget.reportActions[word.id] case final report?)
+                TextButton.icon(
+                  key: const Key('learning.report_card'),
+                  onPressed: enabled ? () => _openFromReview(report) : null,
+                  icon: const Icon(Icons.flag_outlined, size: 18),
+                  label: Text(context.strings.twoMeanings),
+                ),
               if (widget.mixedUpWith[word.id] case final other?)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),

@@ -76,15 +76,21 @@ class ReviewOutcome {
     required this.timeLimit,
     this.hintsUsed = 0,
     this.selectedAnswer,
+    this.displayedChoices = const [],
+    String? displayedAnswer,
     this.timedOut = false,
-  }) : isUntimed = false;
+  }) : displayedAnswer = displayedAnswer ?? selectedAnswer,
+       isUntimed = false;
 
   const ReviewOutcome.untimed({
     required this.correct,
     required this.responseTime,
     this.hintsUsed = 0,
     this.selectedAnswer,
-  }) : timeLimit = Duration.zero,
+    this.displayedChoices = const [],
+    String? displayedAnswer,
+  }) : displayedAnswer = displayedAnswer ?? selectedAnswer,
+       timeLimit = Duration.zero,
        isUntimed = true,
        timedOut = false;
 
@@ -107,6 +113,14 @@ class ReviewOutcome {
 
   /// Точный вариант, выбранный игроком. У неответа варианта нет.
   final String? selectedAnswer;
+
+  /// Selectable labels as they appeared when the player answered or timed out.
+  /// Empty for an unattempted exit and for activities without such a question.
+  final List<String> displayedChoices;
+
+  /// Literal label tapped, even when [selectedAnswer] records a longer spelling
+  /// attempt or a bilingual description for learning feedback.
+  final String? displayedAnswer;
 
   /// Время истекло. Выход посреди партии — отдельный вид неответа.
   final bool timedOut;

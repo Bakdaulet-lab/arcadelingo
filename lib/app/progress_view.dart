@@ -85,6 +85,7 @@ class ProgressScreen extends StatefulWidget {
     required this.streaks,
     required this.now,
     this.onDictionary,
+    this.onCardReports,
     super.key,
   });
 
@@ -93,6 +94,7 @@ class ProgressScreen extends StatefulWidget {
   final StreakStore streaks;
   final DateTime Function() now;
   final VoidCallback? onDictionary;
+  final VoidCallback? onCardReports;
 
   @override
   State<ProgressScreen> createState() => _ProgressScreenState();
@@ -165,25 +167,35 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return ArcadePage(
       title: context.strings.progress,
       child:
-          widget.onDictionary == null
+          widget.onDictionary == null && widget.onCardReports == null
               ? content
               : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                    child: OutlinedButton.icon(
-                      onPressed: widget.onDictionary,
-                      icon: const Icon(Icons.menu_book_rounded),
-                      label: Text(
-                        context.strings.personalDictionary,
-                        textAlign: TextAlign.center,
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
+                  if (widget.onDictionary != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                      child: OutlinedButton.icon(
+                        onPressed: widget.onDictionary,
+                        icon: const Icon(Icons.menu_book_rounded),
+                        label: Text(
+                          context.strings.personalDictionary,
+                          textAlign: TextAlign.center,
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                        ),
                       ),
                     ),
-                  ),
+                  if (widget.onCardReports != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: TextButton.icon(
+                        onPressed: widget.onCardReports,
+                        icon: const Icon(Icons.flag_outlined, size: 18),
+                        label: Text(context.strings.savedCardReports),
+                      ),
+                    ),
                   Expanded(child: content),
                 ],
               ),

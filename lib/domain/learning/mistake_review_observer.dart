@@ -12,6 +12,11 @@ class MistakeReviewObserver implements ReviewObserver {
   final CefrLevel level;
   final List<Word> _mistakes = [];
   final Map<String, ReviewOutcome> _outcomes = {};
+  final Map<String, ReviewEvent> _reviewed = {};
+
+  /// One answered question per word, in encounter order, even in endless play.
+  /// Prefer the first mistaken attempt when the same word is revisited.
+  List<ReviewEvent> get reviewed => List.unmodifiable(_reviewed.values);
 
   /// Неизменяемый снимок в порядке первых ошибок. Даже если слово затем
   /// отвечено верно, оно остаётся доступным для разбора этого раунда.
@@ -23,7 +28,15 @@ class MistakeReviewObserver implements ReviewObserver {
   @override
   void onAnswer(ReviewEvent event) {
     final word = event.item.word;
-    if (event.outcome.correct || word.level != level) return;
+    if (word.level != level) return;
+    if (event.outcome.displayedChoices.isNotEmpty) {
+      final previous = _reviewed[word.id];
+      if (previous == null ||
+          (previous.outcome.correct && !event.outcome.correct)) {
+        _reviewed[word.id] = event;
+      }
+    }
+    if (event.outcome.correct) return;
     if (_outcomes.containsKey(word.id)) return;
     _outcomes[word.id] = event.outcome;
     _mistakes.add(word);

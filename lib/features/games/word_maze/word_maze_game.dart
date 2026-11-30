@@ -191,6 +191,9 @@ class _WordMazeGameState extends State<WordMazeGame>
             correct: correct,
             responseTime: _reading.elapsed,
             selectedAnswer: choice.text,
+            displayedChoices: List.unmodifiable(
+              _choices.map((word) => word.text),
+            ),
           ),
         );
         if (correct) {

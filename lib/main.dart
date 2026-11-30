@@ -10,6 +10,7 @@ import 'package:arcadelingo/app/app_ports.dart';
 import 'package:arcadelingo/app/courses.dart';
 import 'package:arcadelingo/data/challenges/challenge_prefs_store.dart';
 import 'package:arcadelingo/data/daily_word/daily_word_prefs_store.dart';
+import 'package:arcadelingo/data/dictionary/card_report_prefs_store.dart';
 import 'package:arcadelingo/data/dictionary/custom_words_prefs_store.dart';
 import 'package:arcadelingo/data/dictionary/familiar_material_prefs_store.dart';
 import 'package:arcadelingo/data/dictionary/favorites_prefs_store.dart';
@@ -114,6 +115,10 @@ Future<void> main() async {
         // старта, и ждать его здесь незачем.
         answers: DriftAnswerLog(history),
         favorites: FavoritesPrefsStore(prefs),
+        cardReports: CardReportPrefsStore(
+          prefs,
+          courseId: StudyCourse.englishFromRussian.id,
+        ),
         familiarMaterial: FamiliarMaterialPrefsStore(
           prefs,
           courseId: StudyCourse.englishFromRussian.id,
@@ -239,6 +244,7 @@ Result<CourseDeck> _buildCourseDeck(
       answers: DriftAnswerLog(history),
       events: DriftEventLog(history),
       favorites: FavoritesPrefsStore(prefs, courseId: course.id),
+      cardReports: CardReportPrefsStore(prefs, courseId: course.id),
       familiarMaterial: FamiliarMaterialPrefsStore(prefs, courseId: course.id),
       wordSets: WordSetsPrefsStore(prefs, courseId: course.id),
       dailyWord: DailyWordPrefsStore(prefs, courseId: course.id),

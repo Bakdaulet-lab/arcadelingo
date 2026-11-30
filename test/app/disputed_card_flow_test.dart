@@ -69,7 +69,10 @@ void main() {
                 .widgetList<AnswerButton>(find.byType(AnswerButton))
                 .map((button) => button.label)
                 .toList();
-        expect(choices.length, 4);
+        expect(
+          choices,
+          unorderedEquals(['свет', 'стол', 'книга', 'дождь', 'снег']),
+        );
         final picked =
             correct ? 'свет' : choices.firstWhere((choice) => choice != 'свет');
         await tap(find.text(picked));
@@ -85,7 +88,7 @@ void main() {
           await tap(find.text('Здесь два значения'));
         }
         await tester.enterText(find.byKey(CardReportKeys.suggestion), 'лёгкий');
-        await tap(find.byKey(CardReportKeys.save));
+        await tap(find.byKey(CardReportKeys.submit));
         await tester.pumpAndSettle();
         final report = store.reports.single;
         expect(report.choices, choices);

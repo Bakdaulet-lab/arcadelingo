@@ -139,6 +139,8 @@ class _SpaceWordGameState extends State<SpaceWordGame> {
         correct: right,
         responseTime: _reactionTime.elapsed,
         selectedAnswer: chosen?.text,
+        displayedChoices:
+            chosen == null ? const [] : List.unmodifiable(_labels),
       ),
     );
     if (right) {

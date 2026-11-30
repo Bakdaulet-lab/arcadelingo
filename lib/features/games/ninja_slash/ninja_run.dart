@@ -338,6 +338,8 @@ class NinjaRun {
         responseTime: elapsed,
         timeLimit: untimed ? Duration.zero : _timeLimit,
         selectedAnswer: selectedIndex == null ? null : _options[selectedIndex],
+        displayedChoices:
+            selectedIndex != null || timedOut ? _options : const [],
         timedOut: timedOut,
       ),
     );

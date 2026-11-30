@@ -62,6 +62,8 @@ class ClawMachineRun {
   int _hintCount = 0;
   bool _hintedAtPosition = false;
   String? _firstWrong;
+  List<String>? _firstWrongChoices;
+  String? _firstWrongLetter;
   final List<List<String>> stacks = [];
 
   void advance() {
@@ -92,6 +94,8 @@ class ClawMachineRun {
     _hintCount = 0;
     _hintedAtPosition = false;
     _firstWrong = null;
+    _firstWrongChoices = null;
+    _firstWrongLetter = null;
 
     final letters =
         {
@@ -137,6 +141,9 @@ class ClawMachineRun {
   }
 
   void grab(int column, Duration elapsed) {
+    final choices = List<String>.unmodifiable(
+      stacks.map((stack) => stack.last),
+    );
     final stack = stacks[column];
     final letter = stack.removeLast();
     missedLetter = null;
@@ -150,12 +157,22 @@ class ClawMachineRun {
         solved = true;
         final clean = _firstWrong == null;
         if (clean) correctCount++;
-        _report(clean, elapsed, selectedAnswer: _firstWrong);
+        _report(
+          clean,
+          elapsed,
+          selectedAnswer: _firstWrong,
+          displayedAnswer: _firstWrongLetter ?? letter,
+          choices: _firstWrongChoices ?? choices,
+        );
         return;
       }
     } else {
       missedLetter = letter;
-      _firstWrong ??= slots.take(collected).join() + letter;
+      if (_firstWrong == null) {
+        _firstWrong = slots.take(collected).join() + letter;
+        _firstWrongLetter = letter;
+        _firstWrongChoices = choices;
+      }
     }
 
     // Если нужной буквы нет сверху, новая капсула падает в открывшееся
@@ -172,13 +189,20 @@ class ClawMachineRun {
     _report(false, elapsed);
   }
 
-  void _report(bool correct, Duration elapsed, {String? selectedAnswer}) =>
-      session.report(
-        ReviewOutcome.untimed(
-          correct: correct,
-          responseTime: elapsed,
-          hintsUsed: _hintCount,
-          selectedAnswer: selectedAnswer,
-        ),
-      );
+  void _report(
+    bool correct,
+    Duration elapsed, {
+    String? selectedAnswer,
+    String? displayedAnswer,
+    List<String> choices = const [],
+  }) => session.report(
+    ReviewOutcome.untimed(
+      correct: correct,
+      responseTime: elapsed,
+      hintsUsed: _hintCount,
+      selectedAnswer: selectedAnswer,
+      displayedAnswer: displayedAnswer,
+      displayedChoices: choices,
+    ),
+  );
 }

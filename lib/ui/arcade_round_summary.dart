@@ -1,6 +1,7 @@
 import 'package:arcadelingo/ui/app_strings.dart';
 import 'package:arcadelingo/ui/arcade_panel.dart';
 import 'package:arcadelingo/ui/arcade_status_layout.dart';
+import 'package:arcadelingo/ui/round_card_report_action.dart';
 import 'package:arcadelingo/ui/theme.dart';
 import 'package:flutter/material.dart';
 
@@ -99,7 +100,10 @@ class ArcadeRoundSummary extends StatelessWidget {
           ],
         ],
       ),
-      actions: actions,
+      actions: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [actions, const RoundCardReportAction()],
+      ),
     );
   }
 }

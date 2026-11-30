@@ -9,6 +9,7 @@ import 'package:arcadelingo/ui/arcade_answer_feedback.dart';
 import 'package:arcadelingo/ui/arcade_letter_wrap.dart';
 import 'package:arcadelingo/ui/arcade_panel.dart';
 import 'package:arcadelingo/ui/arcade_status_layout.dart';
+import 'package:arcadelingo/ui/round_card_report_action.dart';
 import 'package:arcadelingo/ui/theme.dart';
 import 'package:arcadelingo/ui/word_pronunciation.dart';
 import 'package:flutter/material.dart';
@@ -505,6 +506,7 @@ class _ClawMachineGameState extends State<ClawMachineGame>
             onPressed: widget.onExit,
             child: Text(context.strings.exit),
           ),
+          if (answered > 0) const RoundCardReportAction(),
         ],
       ),
     );

@@ -63,7 +63,11 @@ class _WordMahjongGameState extends State<WordMahjongGame>
   bool _visible = false;
   bool get _active => _foreground && _visible;
   final _scroll = ScrollController();
-  final _firstMistakes = <ReviewItem, String>{};
+  final _firstMistakes =
+      <
+        ReviewItem,
+        ({String translation, String selected, List<String> choices})
+      >{};
   final _hints = <ReviewItem>{};
 
   WordMahjongBoard? _board;
@@ -160,6 +164,20 @@ class _WordMahjongGameState extends State<WordMahjongGame>
     if (!tile.isTranslation && selected != tile) {
       unawaited(widget.speech.speak(tile.label));
     }
+    // Matching removes both tiles. Capture selectable labels on the side
+    // the player just picked before this changes which tiles are free.
+    final choices =
+        selected != null && selected.isTranslation != tile.isTranslation
+            ? List<String>.unmodifiable(
+              board.tiles
+                  .where(
+                    (other) =>
+                        other.isTranslation == tile.isTranslation &&
+                        board.isFree(other),
+                  )
+                  .map((other) => other.label),
+            )
+            : const <String>[];
     setState(() {
       _pickCount++;
       _mismatch = null;
@@ -175,14 +193,21 @@ class _WordMahjongGameState extends State<WordMahjongGame>
       } else if (board.match(selected, tile)) {
         _selected = null;
         _highlight = null;
-        _report(tile.item);
+        _report(tile.item, tile.label, choices);
         _matched = tile.item.word;
         widget.sounds.play(GameSound.clawCatch);
         unawaited(HapticFeedback.selectionClick());
       } else {
         final word = tile.isTranslation ? selected : tile;
         final translation = tile.isTranslation ? tile : selected;
-        _firstMistakes.putIfAbsent(word.item, () => translation.label);
+        _firstMistakes.putIfAbsent(
+          word.item,
+          () => (
+            translation: translation.label,
+            selected: tile.label,
+            choices: choices,
+          ),
+        );
         _selected = word;
         _mismatch = translation;
         widget.sounds.play(GameSound.miss);
@@ -203,7 +228,7 @@ class _WordMahjongGameState extends State<WordMahjongGame>
     }
   }
 
-  void _report(ReviewItem item) {
+  void _report(ReviewItem item, String selected, List<String> choices) {
     final wrong = _firstMistakes.remove(item);
     final hinted = _hints.remove(item);
     final correct = wrong == null;
@@ -221,7 +246,9 @@ class _WordMahjongGameState extends State<WordMahjongGame>
         correct: correct,
         responseTime: _reading.elapsed,
         hintsUsed: hinted ? 1 : 0,
-        selectedAnswer: wrong ?? item.word.translation,
+        selectedAnswer: wrong?.translation ?? item.word.translation,
+        displayedAnswer: wrong?.selected ?? selected,
+        displayedChoices: wrong?.choices ?? choices,
       ),
     );
   }

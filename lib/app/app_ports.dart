@@ -17,6 +17,7 @@ library;
 
 import 'package:arcadelingo/app/courses.dart';
 import 'package:arcadelingo/domain/ports/answer_log.dart';
+import 'package:arcadelingo/domain/ports/card_report_store.dart';
 import 'package:arcadelingo/domain/ports/card_store.dart';
 import 'package:arcadelingo/domain/ports/challenge_records.dart';
 import 'package:arcadelingo/domain/ports/custom_words_store.dart';
@@ -42,6 +43,7 @@ class AppPorts {
     this.answers = const NoopAnswerLog(),
     this.events = const NoopEventLog(),
     this.favorites,
+    this.cardReports,
     this.familiarMaterial,
     this.customWords,
     this.wordSets,
@@ -58,6 +60,7 @@ class AppPorts {
     cards: deck.cards,
     answers: deck.answers,
     favorites: deck.favorites,
+    cardReports: deck.cardReports,
     familiarMaterial: deck.familiarMaterial,
     customWords: deck.customWords,
     wordSets: deck.wordSets,
@@ -87,6 +90,7 @@ class AppPorts {
   final EventLog events;
 
   final FavoritesStore? favorites;
+  final CardReportStore? cardReports;
   final FamiliarMaterialStore? familiarMaterial;
   final CustomWordsStore? customWords;
   final WordSetsStore? wordSets;
