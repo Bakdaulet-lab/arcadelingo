@@ -133,8 +133,14 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await peek(tester, 'course_picker_add_${brightness.name}');
+      tester.view.physicalSize = Size(
+        peekPhysicalSize.width,
+        peekPhysicalSize.height + 240,
+      );
+      await tester.pumpAndSettle();
       await chooseCatalogueSource(tester, 'tr');
       await tap(const ValueKey('course.tr-en'));
+      await tap(const ValueKey('course.level.c2'));
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await peek(tester, 'course_picker_from_turkish_${brightness.name}');

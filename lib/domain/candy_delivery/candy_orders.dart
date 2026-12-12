@@ -38,11 +38,12 @@ bool candyAvailableFor(StudyCourse course, CefrLevel level) {
   return switch (course.id) {
     'ru-en' => true,
     'es-en' => level == CefrLevel.a1,
+    'tr-en' => true,
     _
         when StudyCourse.turkishSourceCourses.any(
           (entry) => entry.id == course.id,
         ) =>
-      level == CefrLevel.a1,
+      level != CefrLevel.c2,
     'ru-es' ||
     'en-es' ||
     'kk-ru' ||
@@ -121,10 +122,20 @@ class _Cue {
     this.ja,
     this.tr,
   ]);
+  const _Cue.c2(this.target, this.en, this.ru, this.tr)
+    : es = null,
+      kk = null,
+      de = null,
+      fr = null,
+      zh = null,
+      ar = null,
+      ko = null,
+      ja = null;
+
   final int target;
   final String en;
   final String ru;
-  // The only C2 deck is Russian → English.
+  // C2 has English cues with Russian and Turkish translations.
   final String? es;
   final String? kk;
   final String? de;
@@ -794,50 +805,59 @@ const _cues = {
     ),
   ],
   CefrLevel.c2: [
-    _Cue(
+    _Cue.c2(
       _scarf,
       'Of the pair that haven’t nodded off, rule out the one lost between the covers of a book.',
       'Из двоих, кто ещё не задремал, исключи того, кто с головой ушёл в книгу.',
+      'Henüz uyuklamayan iki tavşandan kitabına dalmış olanı ele.',
     ),
-    _Cue(
+    _Cue.c2(
       _scarf,
       'If the recipient’s identity is still in doubt, the way he has bundled up about the neck should give the game away.',
       'Если ты всё ещё сомневаешься, кому предназначена конфета, подсказкой послужит то, как тепло укутана его шея.',
+      'Şekerin kime gideceğinden hâlâ emin değilsen boynunu nasıl sımsıkı sardığı sana ipucu verecektir.',
     ),
-    _Cue(
+    _Cue.c2(
       _scarf,
       'Leave the reader to his chapter and the sleeper to his dream. It is their companion who is due a treat.',
       'Оставь читателя за книгой, а соню в мире снов. Угощение полагается их товарищу.',
+      'Okuyan tavşan kitabıyla, uyuyan da rüyasıyla baş başa kalsın. Şeker onların arkadaşına gidecek.',
     ),
-    _Cue(
+    _Cue.c2(
       _sleep,
       'By all means let sleeping rabbits lie. Just leave the candy within paw’s reach.',
       'Пусть спящий кролик и дальше себе спит. Просто положи конфету так, чтобы он мог до неё дотянуться.',
+      'Uyuyan tavşanı sakın uyandırma. Şekeri patisiyle uzanıp alabileceği bir yere bırak.',
     ),
-    _Cue(
+    _Cue.c2(
       _sleep,
       'Deliver this one on tiptoe. A rustle too many and your recipient will be wide awake.',
       'С этим заказом ступай на цыпочках. Один лишний шорох — и сон адресата как рукой снимет.',
+      'Bu şekeri parmak uçlarında yürüyerek götür. En ufak hışırtıda şekerin sahibi uyanır.',
     ),
-    _Cue(
+    _Cue.c2(
       _sleep,
       'The intended recipient is wrapped up in dreams, much as another rabbit is wrapped up in a book.',
       'Адресат погрузился в сновидения так же глубоко, как другой кролик — в книгу.',
+      'Bir tavşan kitabına ne kadar derinden dalmışsa şekerin gideceği tavşan da rüyalarına o kadar dalmış.',
     ),
-    _Cue(
+    _Cue.c2(
       _flower,
       'Should the little bloom fail to give its wearer away, his appetite for a good yarn surely will.',
       'Если маленький цветок не выдаст того, кто его носит, то уж страсть к увлекательным историям выдаст наверняка.',
+      'Üzerindeki küçük çiçek onu ele vermezse sürükleyici hikâyelere düşkünlüğü mutlaka ele verir.',
     ),
-    _Cue(
+    _Cue.c2(
       _flower,
       'The recipient has his nose in a book. Spare him the trouble of looking up from the page.',
       'Адресат с головой ушёл в книгу. Избавь его от необходимости отрываться от страницы.',
+      'Şekerin sahibi kitabına gömülmüş. Başını sayfadan kaldırmak zorunda kalmasın.',
     ),
-    _Cue(
+    _Cue.c2(
       _flower,
       'The one engrossed in a tale, as opposed to the one dreaming one up, is due the next delivery.',
       'Следующая конфета полагается тому, кто увлечён историей из книги, а не тому, кто сочиняет её во сне.',
+      'Sıradaki şeker, rüyasında hikâye kurana değil, kitaptaki hikâyeye dalana gidecek.',
     ),
   ],
 };
