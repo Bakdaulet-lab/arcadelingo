@@ -422,6 +422,7 @@ bool kitchenAvailableFor(StudyCourse course, CefrLevel level) {
       [
         ...StudyCourse.germanCourses,
         ...StudyCourse.multilingualCourses,
+        ...StudyCourse.turkishSourceCourses,
       ].any((entry) => entry.id == course.id);
 }
 

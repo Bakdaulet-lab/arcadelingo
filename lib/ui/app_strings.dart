@@ -1819,13 +1819,13 @@ class AppStrings {
     ),
     _ => _text(
       en:
-          'Speech is unavailable. Install a voice for the course language in your device’s text-to-speech settings.',
+          'Install a local voice for ${languageName(studyLanguage)} in your device’s text-to-speech settings.',
       ru:
-          'Озвучка недоступна. Установи голос для языка курса в настройках синтеза речи устройства.',
+          'Установи локальный голос для языка «${languageName(studyLanguage)}» в настройках синтеза речи устройства.',
       es:
-          'El audio no está disponible. Instala una voz en el idioma del curso en los ajustes de síntesis de voz del dispositivo.',
+          'Instala una voz local para ${languageName(studyLanguage).toLowerCase()} en los ajustes de síntesis de voz del dispositivo.',
       kk:
-          'Дыбыстау қолжетімсіз. Құрылғының мәтінді дыбыстау баптауларынан курс тіліне сәйкес дауысты орнат.',
+          'Құрылғының мәтінді дыбыстау баптауларынан «${languageName(studyLanguage)}» үшін жергілікті дауысты орнат.',
     ),
   };
   String get speechFailed => _text(
@@ -2091,6 +2091,7 @@ class AppStrings {
       'ru' => 'орысша',
       'es' => 'испанша',
       'kk' => 'қазақша',
+      'tr' => 'түрікше',
       _ => translation.toLowerCase(),
     };
     return _text(

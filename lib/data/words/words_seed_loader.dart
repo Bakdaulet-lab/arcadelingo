@@ -6,6 +6,8 @@
 /// [Failure] он не заворачивается.
 library;
 
+import 'dart:convert';
+
 import 'package:arcadelingo/data/words/words_seed_codec.dart';
 import 'package:arcadelingo/domain/core/result.dart';
 import 'package:arcadelingo/domain/review/review_contract.dart';
@@ -124,6 +126,83 @@ Future<Result<List<ReviewItem>>> loadMultilingualSeed(
   StudyCourse course, {
   AssetBundle? bundle,
 }) => _loadTargetLanguageSeed(course, StudyCourse.multilingualCourses, bundle);
+
+/// The ten A1 decks share independently edited translations of the same concepts.
+Future<Result<List<ReviewItem>>> loadTurkishSourceSeed(
+  StudyCourse course, {
+  AssetBundle? bundle,
+}) async {
+  final study = course.studyLanguage;
+  if (course.id != 'tr-$study' ||
+      course.translationLanguage != 'tr' ||
+      !StudyCourse.turkishSourceLanguages.contains(study)) {
+    return Err(Failure('Неизвестное направление с турецкого: ${course.id}'));
+  }
+  final source = await (bundle ?? rootBundle).loadString(
+    'assets/words_from_turkish_a1.tsv',
+  );
+  final lines = const LineSplitter().convert(source);
+  if (lines.isEmpty) return const Err(Failure('Пустой словарь с турецкого'));
+  final columns = lines.first.split('\t');
+  final wordColumn = columns.indexOf(study);
+  final articleColumn = columns.indexOf('${study}_article');
+  final reading = switch (study) {
+    'ja' => 'kana',
+    'zh' => 'pinyin',
+    _ => '',
+  };
+  final readingColumn = columns.indexOf(reading);
+  final textColumn = columns.indexOf('tr');
+  if (wordColumn < 0 ||
+      textColumn < 0 ||
+      columns.take(3).join('/') != 'topic/type/id') {
+    return const Err(Failure('Неполный заголовок словаря с турецкого'));
+  }
+
+  final topics = <String, List<Word>>{};
+  final ids = <String>{};
+  final translations = <String>{};
+  final headwords = <String>{};
+  for (final line in lines.skip(1)) {
+    final cells = line.split('\t').map((text) => text.trim()).toList();
+    if (cells.length != columns.length ||
+        cells.take(3).any((value) => value.isEmpty) ||
+        cells[textColumn].isEmpty ||
+        cells[wordColumn].isEmpty) {
+      return Err(Failure('Неполная карточка курса ${course.id}'));
+    }
+    String? optional(int column) =>
+        column < 0 || cells[column].isEmpty ? null : cells[column];
+    final word = Word(
+      id: '${study}_tr_a1_${cells[2]}',
+      text: cells[wordColumn],
+      translation: cells[textColumn],
+      partOfSpeech: cells[1],
+      article: optional(articleColumn),
+      reading: optional(readingColumn),
+    );
+    if (!ids.add(word.id) ||
+        !headwords.add(word.text) ||
+        !translations.add(word.translation)) {
+      return Err(Failure('Повторная карточка ${word.id} в курсе ${course.id}'));
+    }
+    topics.putIfAbsent(cells[0], () => []).add(word);
+  }
+  if (topics.isEmpty || topics.values.any((words) => words.length < 4)) {
+    return Err(Failure('В курсе ${course.id} мало вариантов для вопроса'));
+  }
+  return Ok([
+    for (final words in topics.values)
+      for (final (i, word) in words.indexed)
+        ReviewItem(
+          word: word,
+          distractors: [
+            for (var offset = 1; offset <= 3; offset++)
+              words[(i + offset) % words.length].translation,
+          ],
+        ),
+  ]);
+}
 
 Future<Result<List<ReviewItem>>> _loadTargetLanguageSeed(
   StudyCourse course,

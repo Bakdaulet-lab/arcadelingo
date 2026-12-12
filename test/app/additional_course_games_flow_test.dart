@@ -28,6 +28,7 @@ final _courses = [
   ...StudyCourse.kazakhCourses,
   ...StudyCourse.germanCourses,
   ...StudyCourse.multilingualCourses,
+  ...StudyCourse.turkishSourceCourses,
 ];
 const _languages = [
   InterfaceLanguage.russian,
@@ -58,6 +59,9 @@ void main() {
       for (final course in StudyCourse.multilingualCourses)
         course:
             (await loadMultilingualSeed(course) as Ok<List<ReviewItem>>).value,
+      for (final course in StudyCourse.turkishSourceCourses)
+        course:
+            (await loadTurkishSourceSeed(course) as Ok<List<ReviewItem>>).value,
     };
   });
 
@@ -101,7 +105,9 @@ void main() {
 
   for (final (index, course) in _courses.indexed) {
     final language = _languages[index % _languages.length];
-    for (final level in CefrLevel.values.take(5)) {
+    final fromTurkish = course.translationLanguage == 'tr';
+    final levels = fromTurkish ? [CefrLevel.a1] : CefrLevel.values.take(5);
+    for (final level in levels) {
       testWidgets(
         '${course.id} ${level.name} routes its own words into arcade games',
         (tester) async {
@@ -186,6 +192,9 @@ void main() {
             language,
           );
           expect(find.widgetWithText(ChoiceChip, 'C2'), findsNothing);
+          if (fromTurkish) {
+            expect(find.widgetWithText(ChoiceChip, 'A2'), findsNothing);
+          }
           expect(
             tester
                 .widget<ChoiceChip>(
@@ -200,7 +209,7 @@ void main() {
           ];
           // Open every game at C1 and rotate through the registry for A1–B2.
           final entries =
-              level == CefrLevel.c1
+              fromTurkish || level == CefrLevel.c1
                   ? games
                   : [games[(level.index + index) % games.length]];
           for (final entry in entries) {

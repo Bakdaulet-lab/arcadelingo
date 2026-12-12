@@ -88,6 +88,28 @@ class StudyCourse {
         ),
   ]);
 
+  static const turkishSourceLanguages = [
+    'en',
+    'ru',
+    'es',
+    'kk',
+    'de',
+    'fr',
+    'zh',
+    'ar',
+    'ko',
+    'ja',
+  ];
+
+  static final turkishSourceCourses = List<StudyCourse>.unmodifiable([
+    for (final study in turkishSourceLanguages)
+      StudyCourse(
+        id: 'tr-$study',
+        studyLanguage: study,
+        translationLanguage: 'tr',
+      ),
+  ]);
+
   final String id;
   final String studyLanguage;
   final String translationLanguage;

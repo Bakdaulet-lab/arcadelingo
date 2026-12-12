@@ -1,0 +1,81 @@
+topic	type	id	tr	en	ru	es	kk	de	de_article	fr	fr_article	zh	pinyin	ar	ko	ja	kana
+people	noun	family	aile	family	семья	familia	отбасы	Familie	die	famille	la	家庭	jiātíng	عائلة	가족	家族	かぞく
+people	noun	mother	anne	mother	мама	madre	ана	Mutter	die	mère	la	妈妈	māma	أم	어머니	母	はは
+people	noun	father	baba	father	папа	padre	әке	Vater	der	père	le	爸爸	bàba	أب	아버지	父	ちち
+people	noun	daughter	kız çocuğu	daughter	дочь	hija	қыз бала	Tochter	die	fille	la	女儿	nǚ'ér	ابنة	딸	娘	むすめ
+people	noun	son	oğul	son	сын	hijo	ұл	Sohn	der	fils	le	儿子	érzi	ابن	아들	息子	むすこ
+people	noun	child	çocuk	child	ребёнок	niño	бала	Kind	das	enfant	l’	孩子	háizi	طفل	아이	子供	こども
+people	noun	doctor	doktor	doctor	врач	médico	дәрігер	Arzt	der	médecin	le	医生	yīshēng	طبيب	의사	医者	いしゃ
+people	noun	teacher	öğretmen	teacher	учитель	profesor	мұғалім	Lehrer	der	professeur	le	老师	lǎoshī	معلّم	선생님	先生	せんせい
+people	noun	student	öğrenci	student	ученик	estudiante	оқушы	Schüler	der	élève	l’	学生	xuésheng	طالب	학생	学生	がくせい
+people	noun	neighbor	komşu	neighbor	сосед	vecino	көрші	Nachbar	der	voisin	le	邻居	línjū	جار	이웃	隣人	りんじん
+home	noun	house	ev	house	дом	casa	үй	Haus	das	maison	la	房子	fángzi	بيت	집	家	いえ
+home	noun	room	oda	room	комната	habitación	бөлме	Zimmer	das	pièce	la	房间	fángjiān	غرفة	방	部屋	へや
+home	noun	door	kapı	door	дверь	puerta	есік	Tür	die	porte	la	门	mén	باب	문	ドア	ドア
+home	noun	window	pencere	window	окно	ventana	терезе	Fenster	das	fenêtre	la	窗户	chuānghu	نافذة	창문	窓	まど
+home	noun	table	masa	table	стол	mesa	үстел	Tisch	der	table	la	桌子	zhuōzi	طاولة	탁자	テーブル	テーブル
+home	noun	chair	sandalye	chair	стул	silla	орындық	Stuhl	der	chaise	la	椅子	yǐzi	كرسي	의자	椅子	いす
+home	noun	bed	yatak	bed	кровать	cama	төсек	Bett	das	lit	le	床	chuáng	سرير	침대	ベッド	ベッド
+home	noun	key	anahtar	key	ключ	llave	кілт	Schlüssel	der	clé	la	钥匙	yàoshi	مفتاح	열쇠	鍵	かぎ
+home	noun	mirror	ayna	mirror	зеркало	espejo	айна	Spiegel	der	miroir	le	镜子	jìngzi	مرآة	거울	鏡	かがみ
+home	noun	lamp	lamba	lamp	лампа	lámpara	шам	Lampe	die	lampe	la	台灯	táidēng	مصباح	램프	ランプ	ランプ
+food	noun	apple	elma	apple	яблоко	manzana	алма	Apfel	der	pomme	la	苹果	píngguǒ	تفاحة	사과	りんご	りんご
+food	noun	banana	muz	banana	банан	plátano	банан	Banane	die	banane	la	香蕉	xiāngjiāo	موزة	바나나	バナナ	バナナ
+food	noun	bread	ekmek	bread	хлеб	pan	нан	Brot	das	pain	le	面包	miànbāo	خبز	빵	パン	パン
+food	noun	egg	yumurta	egg	яйцо	huevo	жұмыртқа	Ei	das	œuf	l’	鸡蛋	jīdàn	بيضة	달걀	卵	たまご
+food	noun	cheese	peynir	cheese	сыр	queso	ірімшік	Käse	der	fromage	le	奶酪	nǎilào	جبن	치즈	チーズ	チーズ
+food	noun	rice	pirinç	rice	рис	arroz	күріш	Reis	der	riz	le	大米	dàmǐ	أرز	쌀	米	こめ
+food	noun	water	su	water	вода	agua	су	Wasser	das	eau	l’	水	shuǐ	ماء	물	水	みず
+food	noun	milk	süt	milk	молоко	leche	сүт	Milch	die	lait	le	牛奶	niúnǎi	حليب	우유	牛乳	ぎゅうにゅう
+food	noun	tea	çay	tea	чай	té	шай	Tee	der	thé	le	茶	chá	شاي	차	お茶	おちゃ
+food	noun	coffee	kahve	coffee	кофе	café	кофе	Kaffee	der	café	le	咖啡	kāfēi	قهوة	커피	コーヒー	コーヒー
+nature	noun	cat	kedi	cat	кошка	gato	мысық	Katze	die	chat	le	猫	māo	قط	고양이	猫	ねこ
+nature	noun	dog	köpek	dog	собака	perro	ит	Hund	der	chien	le	狗	gǒu	كلب	개	犬	いぬ
+nature	noun	bird	kuş	bird	птица	pájaro	құс	Vogel	der	oiseau	l’	鸟	niǎo	طائر	새	鳥	とり
+nature	noun	fish	balık	fish	рыба	pez	балық	Fisch	der	poisson	le	鱼	yú	سمكة	물고기	魚	さかな
+nature	noun	horse	at	horse	лошадь	caballo	жылқы	Pferd	das	cheval	le	马	mǎ	حصان	말	馬	うま
+nature	noun	tree	ağaç	tree	дерево	árbol	ағаш	Baum	der	arbre	l’	树	shù	شجرة	나무	木	き
+nature	noun	flower	çiçek	flower	цветок	flor	гүл	Blume	die	fleur	la	花	huā	زهرة	꽃	花	はな
+nature	noun	sun	güneş	sun	солнце	sol	күн	Sonne	die	soleil	le	太阳	tàiyáng	شمس	태양	太陽	たいよう
+nature	noun	moon	ay	moon	луна	luna	ай	Mond	der	lune	la	月亮	yuèliang	قمر	달	月	つき
+nature	noun	rain	yağmur	rain	дождь	lluvia	жаңбыр	Regen	der	pluie	la	雨	yǔ	مطر	비	雨	あめ
+travel	noun	bus	otobüs	bus	автобус	autobús	автобус	Bus	der	bus	le	公交车	gōngjiāochē	حافلة	버스	バス	バス
+travel	noun	train	tren	train	поезд	tren	пойыз	Zug	der	train	le	火车	huǒchē	قطار	기차	列車	れっしゃ
+travel	noun	car	araba	car	автомобиль	coche	автокөлік	Auto	das	voiture	la	汽车	qìchē	سيارة	자동차	車	くるま
+travel	noun	bicycle	bisiklet	bicycle	велосипед	bicicleta	велосипед	Fahrrad	das	vélo	le	自行车	zìxíngchē	دراجة	자전거	自転車	じてんしゃ
+travel	noun	airplane	uçak	airplane	самолёт	avión	ұшақ	Flugzeug	das	avion	l’	飞机	fēijī	طائرة	비행기	飛行機	ひこうき
+travel	noun	station	tren istasyonu	train station	вокзал	estación de tren	теміржол вокзалы	Bahnhof	der	gare	la	火车站	huǒchēzhàn	محطة القطار	기차역	駅	えき
+travel	noun	airport	havaalanı	airport	аэропорт	aeropuerto	әуежай	Flughafen	der	aéroport	l’	机场	jīchǎng	مطار	공항	空港	くうこう
+travel	noun	hotel	otel	hotel	отель	hotel	қонақүй	Hotel	das	hôtel	l’	酒店	jiǔdiàn	فندق	호텔	ホテル	ホテル
+travel	noun	ticket	bilet	ticket	билет	billete	билет	Fahrkarte	die	billet	le	车票	chēpiào	تذكرة	표	切符	きっぷ
+travel	noun	suitcase	valiz	suitcase	чемодан	maleta	шабадан	Koffer	der	valise	la	行李箱	xínglǐxiāng	حقيبة سفر	여행 가방	スーツケース	スーツケース
+body	noun	head	baş	head	голова	cabeza	бас	Kopf	der	tête	la	头	tóu	رأس	머리	頭	あたま
+body	noun	eye	göz	eye	глаз	ojo	көз	Auge	das	œil	l’	眼睛	yǎnjing	عين	눈	目	め
+body	noun	ear	kulak	ear	ухо	oreja	құлақ	Ohr	das	oreille	l’	耳朵	ěrduo	أذن	귀	耳	みみ
+body	noun	neck	boyun	neck	шея	cuello	мойын	Hals	der	cou	le	脖子	bózi	عنق	목	首	くび
+body	noun	mouth	ağız	mouth	рот	boca	ауыз	Mund	der	bouche	la	嘴	zuǐ	فم	입	口	くち
+body	noun	tooth	diş	tooth	зуб	diente	тіс	Zahn	der	dent	la	牙齿	yáchǐ	سنّ	이	歯	は
+body	noun	hand	el	hand	кисть руки	mano	қолдың басы	Hand	die	main	la	手	shǒu	يد	손	手	て
+body	noun	finger	el parmağı	finger	палец руки	dedo de la mano	қол саусағы	Finger	der	doigt	le	手指	shǒuzhǐ	إصبع اليد	손가락	指	ゆび
+body	noun	knee	diz	knee	колено	rodilla	тізе	Knie	das	genou	le	膝盖	xīgài	ركبة	무릎	膝	ひざ
+body	noun	shoulder	omuz	shoulder	плечо	hombro	иық	Schulter	die	épaule	l’	肩膀	jiānbǎng	كتف	어깨	肩	かた
+description	adjective	big	büyük	big	большой	grande	үлкен	groß		grand		大	dà	كبير	크다	大きい	おおきい
+description	adjective	small	küçük	small	маленький	pequeño	кішкентай	klein		petit		小	xiǎo	صغير	작다	小さい	ちいさい
+description	adjective	new	yeni	new	новый	nuevo	жаңа	neu		nouveau		新	xīn	جديد	새롭다	新しい	あたらしい
+description	adjective	old	eski	old	старый	viejo	ескі	alt		vieux		旧	jiù	قديم	오래되다	古い	ふるい
+description	adjective	cold	soğuk	cold	холодный	frío	суық	kalt		froid		冷	lěng	بارد	차갑다	冷たい	つめたい
+description	adjective	hot	sıcak	hot	горячий	caliente	ыстық	heiß		chaud		热	rè	ساخن	뜨겁다	熱い	あつい
+description	adjective	easy	kolay	easy	лёгкий (о задании)	fácil	оңай	einfach		facile		容易	róngyì	سهل	쉽다	簡単	かんたん
+description	adjective	difficult	zor	difficult	трудный	difícil	қиын	schwierig		difficile		难	nán	صعب	어렵다	難しい	むずかしい
+description	adjective	clean	temiz	clean	чистый	limpio	таза	sauber		propre		干净	gānjìng	نظيف	깨끗하다	きれい	きれい
+description	adjective	expensive	pahalı	expensive	дорогой	caro	қымбат	teuer		cher		贵	guì	غالٍ	비싸다	高い	たかい
+actions	verb	eat	yemek	eat	есть	comer	жеу	essen		manger		吃	chī	أكل	먹다	食べる	たべる
+actions	verb	drink	içmek	drink	пить	beber	ішу	trinken		boire		喝	hē	شرب	마시다	飲む	のむ
+actions	verb	sleep	uyumak	sleep	спать	dormir	ұйықтау	schlafen		dormir		睡觉	shuìjiào	نام	자다	寝る	ねる
+actions	verb	read	okumak	read	читать	leer	оқу	lesen		lire		读	dú	قرأ	읽다	読む	よむ
+actions	verb	write	yazmak	write	писать	escribir	жазу	schreiben		écrire		写	xiě	كتب	쓰다	書く	かく
+actions	verb	listen	dinlemek	listen	слушать	escuchar	тыңдау	zuhören		écouter		听	tīng	استمع	듣다	聞く	きく
+actions	verb	speak	konuşmak	speak	говорить	hablar	сөйлеу	sprechen		parler		说话	shuōhuà	تكلّم	말하다	話す	はなす
+actions	verb	walk	yürümek	walk	ходить пешком	caminar	жаяу жүру	gehen		marcher		走路	zǒulù	مشى	걷다	歩く	あるく
+actions	verb	run	koşmak	run	бегать	correr	жүгіру	laufen		courir		跑步	pǎobù	ركض	달리다	走る	はしる
+actions	verb	buy	satın almak	buy	покупать	comprar	сатып алу	kaufen		acheter		买	mǎi	اشترى	사다	買う	かう

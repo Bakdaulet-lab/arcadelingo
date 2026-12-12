@@ -38,6 +38,11 @@ bool candyAvailableFor(StudyCourse course, CefrLevel level) {
   return switch (course.id) {
     'ru-en' => true,
     'es-en' => level == CefrLevel.a1,
+    _
+        when StudyCourse.turkishSourceCourses.any(
+          (entry) => entry.id == course.id,
+        ) =>
+      level == CefrLevel.a1,
     'ru-es' ||
     'en-es' ||
     'kk-ru' ||

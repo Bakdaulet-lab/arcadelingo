@@ -8,6 +8,7 @@ import 'package:arcadelingo/app/app_ports.dart';
 import 'package:arcadelingo/app/app_views.dart';
 import 'package:arcadelingo/app/courses.dart';
 import 'package:arcadelingo/data/settings/settings_prefs_store.dart';
+import 'package:arcadelingo/data/words/words_seed_loader.dart';
 import 'package:arcadelingo/domain/core/result.dart';
 import 'package:arcadelingo/domain/ports/answer_log.dart';
 import 'package:arcadelingo/domain/review/review_contract.dart';
@@ -16,10 +17,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/course_actions.dart';
 import '../support/in_memory_stores.dart';
 import 'peek_harness.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Map<StudyCourse, List<ReviewItem>> turkishDecks;
+  setUpAll(() async {
+    turkishDecks = {
+      for (final course in StudyCourse.turkishSourceCourses)
+        course:
+            (await loadTurkishSourceSeed(course) as Ok<List<ReviewItem>>).value,
+    };
+  });
   for (final brightness in Brightness.values) {
     testWidgets('course sheet and catalogue with flags in ${brightness.name}', (
       tester,
@@ -76,6 +87,14 @@ void main() {
                 streaks: InMemoryStreakStore(),
                 answers: const NoopAnswerLog(),
               ),
+            for (final entry in turkishDecks.entries)
+              CourseDeck(
+                course: entry.key,
+                items: entry.value,
+                cards: InMemoryCardStore(),
+                streaks: InMemoryStreakStore(),
+                answers: const NoopAnswerLog(),
+              ),
           ],
         ),
       );
@@ -114,6 +133,11 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await peek(tester, 'course_picker_add_${brightness.name}');
+      await chooseCatalogueSource(tester, 'tr');
+      await tap(const ValueKey('course.tr-en'));
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await peek(tester, 'course_picker_from_turkish_${brightness.name}');
     });
   }
 }
