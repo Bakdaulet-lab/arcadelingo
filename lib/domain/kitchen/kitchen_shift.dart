@@ -405,26 +405,8 @@ const _contrasts = [
   ),
 ];
 
-bool kitchenAvailableFor(StudyCourse course, CefrLevel level) {
-  if (level != CefrLevel.a1 ||
-      course.id != '${course.translationLanguage}-${course.studyLanguage}') {
-    return false;
-  }
-  return const {
-        'ru-en',
-        'ru-es',
-        'es-en',
-        'en-es',
-        'kk-ru',
-        'kk-en',
-        'kk-es',
-      }.contains(course.id) ||
-      [
-        ...StudyCourse.germanCourses,
-        ...StudyCourse.multilingualCourses,
-        ...StudyCourse.turkishSourceCourses,
-      ].any((entry) => entry.id == course.id);
-}
+bool kitchenAvailableFor(StudyCourse course, CefrLevel level) =>
+    level == CefrLevel.a1 && StudyCourse.isSupported(course);
 
 List<KitchenOrder> kitchenOrdersFor({
   required StudyCourse course,

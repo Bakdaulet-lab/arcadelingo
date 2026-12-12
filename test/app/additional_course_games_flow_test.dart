@@ -4,7 +4,7 @@ import 'package:arcadelingo/app/app_views.dart';
 import 'package:arcadelingo/app/courses.dart';
 import 'package:arcadelingo/app/games.dart';
 import 'package:arcadelingo/data/settings/settings_prefs_store.dart';
-import 'package:arcadelingo/data/words/words_seed_loader.dart';
+import 'package:arcadelingo/data/words/course_seed_catalogue.dart';
 import 'package:arcadelingo/domain/core/result.dart';
 import 'package:arcadelingo/domain/kitchen/kitchen_shift.dart';
 import 'package:arcadelingo/domain/review/review_contract.dart';
@@ -29,6 +29,17 @@ final _courses = [
   ...StudyCourse.germanCourses,
   ...StudyCourse.multilingualCourses,
   ...StudyCourse.turkishSourceCourses,
+  for (final course in StudyCourse.allCourses)
+    if (const {
+      'de-ja',
+      'fr-ru',
+      'zh-fr',
+      'ar-kk',
+      'ja-zh',
+      'ko-tr',
+      'en-ru',
+    }.contains(course.id))
+      course,
 ];
 const _languages = [
   InterfaceLanguage.russian,
@@ -51,17 +62,10 @@ void main() {
   late Map<StudyCourse, List<ReviewItem>> catalogues;
   setUpAll(() async {
     await loadBundledFonts();
+    final catalogue = CourseSeedCatalogue();
     catalogues = {
-      for (final course in StudyCourse.kazakhCourses)
-        course: (await loadKazakhSeed(course) as Ok<List<ReviewItem>>).value,
-      for (final course in StudyCourse.germanCourses)
-        course: (await loadGermanSeed(course) as Ok<List<ReviewItem>>).value,
-      for (final course in StudyCourse.multilingualCourses)
-        course:
-            (await loadMultilingualSeed(course) as Ok<List<ReviewItem>>).value,
-      for (final course in StudyCourse.turkishSourceCourses)
-        course:
-            (await loadTurkishSourceSeed(course) as Ok<List<ReviewItem>>).value,
+      for (final course in _courses)
+        course: (await catalogue.load(course) as Ok<List<ReviewItem>>).value,
     };
   });
 

@@ -24,6 +24,7 @@ import 'package:arcadelingo/data/sound/audio_sounds.dart';
 import 'package:arcadelingo/data/speech/device_word_speech.dart';
 import 'package:arcadelingo/data/srs/leitner_prefs_store.dart';
 import 'package:arcadelingo/data/streak/streak_prefs_store.dart';
+import 'package:arcadelingo/data/words/course_seed_catalogue.dart';
 import 'package:arcadelingo/data/words/words_seed_loader.dart';
 import 'package:arcadelingo/domain/core/result.dart';
 import 'package:arcadelingo/domain/review/review_contract.dart';
@@ -39,79 +40,45 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   _registerFontLicense();
   final prefs = await SharedPreferences.getInstance();
-  final seed = await loadWordsSeed();
-  // Одна база на два журнала: у них одна природа и одна миграция. Файл
-  // открывается лениво, при первой записи, — журналы не на пути старта.
+  final settings = SettingsPrefsStore(prefs);
+  final courseSeeds = CourseSeedCatalogue();
+  final seed = await courseSeeds.load(StudyCourse.englishFromRussian);
   final history = HistoryDatabase(driftDatabase(name: 'wordarcade_answers'));
+  final histories = <String, HistoryDatabase>{};
   final speech = DeviceWordSpeech();
-  final extraCourses = await Future.wait([
-    loadSpanishCourse(
+
+  Future<Result<CourseDeck>> openCourse(StudyCourse course) async {
+    final courseSeed = await courseSeeds.load(course);
+    if (courseSeed case Err(:final failure)) return Err(failure);
+    return _buildCourseDeck(
+      course,
+      courseSeed,
       prefs: prefs,
-      history: HistoryDatabase(driftDatabase(name: 'wordarcade_answers_ru_es')),
+      history: histories.putIfAbsent(
+        course.id,
+        () => HistoryDatabase(
+          driftDatabase(
+            name: 'wordarcade_answers_${course.id.replaceAll('-', '_')}',
+          ),
+        ),
+      ),
       speech: speech,
-    ),
-    loadEnglishA1FromSpanishCourse(
-      prefs: prefs,
-      history: HistoryDatabase(driftDatabase(name: 'wordarcade_answers_es_en')),
-      speech: speech,
-    ),
-    loadSpanishFromEnglishCourse(
-      prefs: prefs,
-      history: HistoryDatabase(driftDatabase(name: 'wordarcade_answers_en_es')),
-      speech: speech,
-    ),
-    for (final course in StudyCourse.kazakhCourses)
-      loadKazakhCourse(
-        course: course,
-        prefs: prefs,
-        history: HistoryDatabase(
-          driftDatabase(
-            name: 'wordarcade_answers_${course.id.replaceAll('-', '_')}',
-          ),
-        ),
-        speech: speech,
-      ),
-    for (final course in StudyCourse.germanCourses)
-      loadGermanCourse(
-        course: course,
-        prefs: prefs,
-        history: HistoryDatabase(
-          driftDatabase(
-            name: 'wordarcade_answers_${course.id.replaceAll('-', '_')}',
-          ),
-        ),
-        speech: speech,
-      ),
-    for (final course in StudyCourse.multilingualCourses)
-      loadMultilingualCourse(
-        course: course,
-        prefs: prefs,
-        history: HistoryDatabase(
-          driftDatabase(
-            name: 'wordarcade_answers_${course.id.replaceAll('-', '_')}',
-          ),
-        ),
-        speech: speech,
-      ),
-    for (final course in StudyCourse.turkishSourceCourses)
-      loadTurkishSourceCourse(
-        course: course,
-        prefs: prefs,
-        history: HistoryDatabase(
-          driftDatabase(
-            name: 'wordarcade_answers_${course.id.replaceAll('-', '_')}',
-          ),
-        ),
-        speech: speech,
-      ),
-  ]);
+    );
+  }
+
   final additionalDecks = <CourseDeck>[];
-  for (final result in extraCourses) {
-    switch (result) {
-      case Ok(:final value):
-        additionalDecks.add(value);
-      case Err(:final failure):
-        debugPrint(failure.message);
+  if (settings.load() case Ok(:final value)) {
+    final previous =
+        StudyCourse.allCourses
+            .where((course) => course.id == value.courseId)
+            .firstOrNull;
+    if (previous != null && previous.id != StudyCourse.englishFromRussianId) {
+      switch (await openCourse(previous)) {
+        case Ok(:final value):
+          additionalDecks.add(value);
+        case Err(:final failure):
+          debugPrint(failure.message);
+      }
     }
   }
   // База зон и плагин поднимаются один раз: база IANA весит сотни килобайт,
@@ -148,7 +115,7 @@ Future<void> main() async {
         ),
         events: DriftEventLog(history),
         reminders: reminders,
-        settings: SettingsPrefsStore(prefs),
+        settings: settings,
         challengeRecords: ChallengePrefsStore(prefs),
         sounds: AudioSounds(),
         speech: speech,
@@ -156,6 +123,19 @@ Future<void> main() async {
       ),
       seed: seed,
       additionalDecks: additionalDecks,
+      catalogue: CourseCatalogue(
+        courses: StudyCourse.allCourses,
+        open: openCourse,
+        levelsFor: (course) {
+          final levels = StudyCourse.levelsFor(course);
+          final custom = CustomWordsPrefsStore(prefs, courseId: course.id);
+          return [
+            for (final level in CefrLevel.values)
+              if (levels.contains(level) || custom.load(level).isNotEmpty)
+                level,
+          ];
+        },
+      ),
       followSystemLocale: true,
     ),
   );

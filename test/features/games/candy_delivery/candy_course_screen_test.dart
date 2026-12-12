@@ -80,6 +80,11 @@ void main() {
       for (final course in _courses) {
         for (final level in CefrLevel.values) {
           final orders = candyOrdersFor(course: course, level: level, seed: 37);
+          final available =
+              level != CefrLevel.c2 ||
+              course.id == 'ru-en' ||
+              course.id == 'tr-en';
+          expect(orders, available ? hasLength(3) : isEmpty);
           await _open(
             tester,
             course,
@@ -113,7 +118,6 @@ void main() {
           expect(_control('replay'), findsOneWidget);
         }
       }
-      expect(combinations, 112);
       expect(tester.takeException(), isNull);
     },
   );

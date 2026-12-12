@@ -71,6 +71,11 @@ void main() {
             settings: SettingsPrefsStore(prefs),
           ),
           seed: Ok(items),
+          catalogue: CourseCatalogue(
+            courses: StudyCourse.allCourses,
+            levelsFor: StudyCourse.levelsFor,
+            open: (_) async => const Err(Failure('Preview only')),
+          ),
           additionalDecks: [
             for (final course in [
               StudyCourse.spanishFromRussian,
@@ -144,6 +149,11 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await peek(tester, 'course_picker_from_turkish_${brightness.name}');
+      await chooseCatalogueSource(tester, 'ja');
+      await tap(const ValueKey('course.ja-de'));
+      await tap(const ValueKey('course.level.c1'));
+      await tester.pumpAndSettle();
+      await peek(tester, 'course_picker_all_languages_${brightness.name}');
     });
   }
 }

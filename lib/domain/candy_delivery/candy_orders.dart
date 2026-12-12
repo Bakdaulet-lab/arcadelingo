@@ -31,33 +31,9 @@ class CandyOrder {
   );
 }
 
-bool candyAvailableFor(StudyCourse course, CefrLevel level) {
-  if (course.id != '${course.translationLanguage}-${course.studyLanguage}') {
-    return false;
-  }
-  return switch (course.id) {
-    'ru-en' => true,
-    'es-en' => level == CefrLevel.a1,
-    'tr-en' => true,
-    _
-        when StudyCourse.turkishSourceCourses.any(
-          (entry) => entry.id == course.id,
-        ) =>
-      level != CefrLevel.c2,
-    'ru-es' ||
-    'en-es' ||
-    'kk-ru' ||
-    'kk-en' ||
-    'kk-es' => level != CefrLevel.c2,
-    _
-        when [
-          ...StudyCourse.germanCourses,
-          ...StudyCourse.multilingualCourses,
-        ].any((entry) => entry.id == course.id) =>
-      level != CefrLevel.c2,
-    _ => false,
-  };
-}
+bool candyAvailableFor(StudyCourse course, CefrLevel level) =>
+    StudyCourse.isSupported(course) &&
+    StudyCourse.levelsFor(course).contains(level);
 
 List<CandyOrder> candyOrdersFor({
   required StudyCourse course,

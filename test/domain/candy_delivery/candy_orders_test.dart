@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:arcadelingo/domain/candy_delivery/candy_orders.dart';
 import 'package:arcadelingo/domain/review/review_contract.dart';
 import 'package:arcadelingo/domain/review/study_course.dart';
@@ -14,22 +11,13 @@ const _courses = [
 ];
 
 void main() {
-  test('only offers directions and levels present in the bundled decks', () {
-    final deckLevels = <(String, String)>{};
-    final assets = Directory('assets').listSync().whereType<File>();
-    for (final file in assets.where(
-      (f) => RegExp(r'^words_.*\.json$').hasMatch(f.uri.pathSegments.last),
-    )) {
-      final deck = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-      final courseId = '${deck['target_lang']}-${deck['source_lang']}';
-      for (final word in (deck['words'] as List).cast<Map<String, dynamic>>()) {
-        deckLevels.add((courseId, word['level'] as String));
-      }
-    }
-    expect(deckLevels.length, 17);
-    for (final course in _courses) {
+  test('offers each course level and keeps English C2 in two directions', () {
+    for (final course in StudyCourse.allCourses) {
       for (final level in CefrLevel.values) {
-        final available = deckLevels.contains((course.id, level.name));
+        final available =
+            level != CefrLevel.c2 ||
+            course.id == 'ru-en' ||
+            course.id == 'tr-en';
         expect(candyAvailableFor(course, level), available);
         final orders = candyOrdersFor(course: course, level: level, seed: 8);
         expect(orders, available ? hasLength(3) : isEmpty);
@@ -46,9 +34,9 @@ void main() {
         translationLanguage: 'ru',
       ),
       const StudyCourse(
-        id: 'fr-es',
+        id: 'pt-es',
         studyLanguage: 'es',
-        translationLanguage: 'fr',
+        translationLanguage: 'pt',
       ),
     ]) {
       expect(candyAvailableFor(course, CefrLevel.a1), isFalse);

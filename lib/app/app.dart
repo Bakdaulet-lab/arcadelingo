@@ -90,6 +90,7 @@ class WordarcadeApp extends StatefulWidget {
     this.now = DateTime.now,
     this.games = wordarcadeGames,
     this.additionalDecks = const [],
+    this.catalogue,
     this.followSystemLocale = false,
   });
 
@@ -103,6 +104,7 @@ class WordarcadeApp extends StatefulWidget {
   /// тест подменяет список, чтобы проверить подключение второй игры.
   final List<GameEntry> games;
   final List<CourseDeck> additionalDecks;
+  final CourseCatalogue? catalogue;
   final bool followSystemLocale;
 
   @override
@@ -113,6 +115,7 @@ class _WordarcadeAppState extends State<WordarcadeApp>
     with WidgetsBindingObserver {
   late AppSettings _preferences = _readPreferences();
   Future<void> _courseWrite = Future.value();
+  CourseDeck? _openedDeck;
   // Deck contents stay fixed between loads. Personal words can change at any
   // time and are checked separately for levels missing from the built-in deck.
   final _seedLevels = Expando<Set<CefrLevel>>();
@@ -159,11 +162,30 @@ class _WordarcadeAppState extends State<WordarcadeApp>
   Future<bool> _saveCourse(StudyCourse course, CefrLevel level) {
     final result = _courseWrite.then((_) async {
       if (!mounted) return false;
+      CourseDeck? opened;
+      final catalogue = widget.catalogue;
+      if (catalogue != null &&
+          course.id != StudyCourse.englishFromRussianId &&
+          course.id != _openedDeck?.course.id &&
+          !widget.additionalDecks.any((deck) => deck.course.id == course.id)) {
+        final loaded = await catalogue.open(course);
+        if (loaded is! Ok<CourseDeck> ||
+            loaded.value.items.isEmpty ||
+            !mounted) {
+          return false;
+        }
+        opened = loaded.value;
+      }
       final store = widget.ports.settings;
       final current = store == null ? _preferences : _readPreferences();
       final next = current.selectCourseLevel(course.id, level);
       if (store != null && !await store.save(next)) return false;
-      if (mounted) setState(() => _preferences = next);
+      if (mounted) {
+        setState(() {
+          if (opened != null) _openedDeck = opened;
+          _preferences = next;
+        });
+      }
       return true;
     });
     _courseWrite = result.then<void>((_) {});
@@ -173,15 +195,15 @@ class _WordarcadeAppState extends State<WordarcadeApp>
   @override
   Widget build(BuildContext context) {
     final language = _resolveLanguage(_preferences.interfaceLanguage);
-    final extras = widget.additionalDecks.where(
-      (deck) =>
-          deck.course.id != StudyCourse.englishFromRussianId &&
-          deck.items.isNotEmpty,
-    );
-    final deck =
-        extras
-            .where((deck) => deck.course.id == _preferences.courseId)
-            .firstOrNull;
+    final extras = {
+      if (_openedDeck case final opened?) opened.course.id: opened,
+      for (final deck in widget.additionalDecks)
+        if (deck.course.id != StudyCourse.englishFromRussianId &&
+            deck.items.isNotEmpty)
+          deck.course.id: deck,
+    };
+    final deck = extras[_preferences.courseId];
+    final catalogue = widget.catalogue;
     final paper = _preferences.theme == AppTheme.light;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return MaterialApp(
@@ -224,12 +246,20 @@ class _WordarcadeAppState extends State<WordarcadeApp>
           games: widget.games,
           course: deck?.course ?? StudyCourse.englishFromRussian,
           courses: [
-            StudyCourse.englishFromRussian,
-            for (final extra in extras) extra.course,
+            ...{
+              StudyCourse.englishFromRussianId: StudyCourse.englishFromRussian,
+              if (catalogue != null)
+                for (final course in catalogue.courses) course.id: course,
+              for (final extra in extras.values) extra.course.id: extra.course,
+            }.values,
           ],
           levelsFor: (course) {
-            final extra =
-                extras.where((d) => d.course.id == course.id).firstOrNull;
+            final extra = extras[course.id];
+            if (extra == null &&
+                catalogue != null &&
+                course.id != StudyCourse.englishFromRussianId) {
+              return catalogue.levelsFor(course);
+            }
             final items = extra?.items ?? value;
             final custom =
                 extra == null ? widget.ports.customWords : extra.customWords;

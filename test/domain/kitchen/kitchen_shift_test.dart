@@ -69,8 +69,8 @@ void main() {
         translationLanguage: 'ru',
       ),
       const StudyCourse(
-        id: 'de-es',
-        studyLanguage: 'es',
+        id: 'de-de',
+        studyLanguage: 'de',
         translationLanguage: 'de',
       ),
     ]) {

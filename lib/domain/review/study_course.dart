@@ -1,3 +1,5 @@
+import 'review_contract.dart';
+
 /// Стабильный идентификатор курса и направление словаря.
 class StudyCourse {
   const StudyCourse({
@@ -109,6 +111,31 @@ class StudyCourse {
         translationLanguage: 'tr',
       ),
   ]);
+
+  static const languages = [...turkishSourceLanguages, 'tr'];
+
+  static final allCourses = List<StudyCourse>.unmodifiable([
+    for (final source in languages)
+      for (final study in languages)
+        if (source != study)
+          StudyCourse(
+            id: '$source-$study',
+            studyLanguage: study,
+            translationLanguage: source,
+          ),
+  ]);
+
+  static bool isSupported(StudyCourse course) =>
+      course.id == '${course.translationLanguage}-${course.studyLanguage}' &&
+      course.studyLanguage != course.translationLanguage &&
+      languages.contains(course.studyLanguage) &&
+      languages.contains(course.translationLanguage);
+
+  static List<CefrLevel> levelsFor(StudyCourse course) => [
+    for (final level in CefrLevel.values)
+      if (level != CefrLevel.c2 || const {'ru-en', 'tr-en'}.contains(course.id))
+        level,
+  ];
 
   final String id;
   final String studyLanguage;
