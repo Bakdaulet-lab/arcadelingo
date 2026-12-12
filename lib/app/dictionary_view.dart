@@ -18,13 +18,17 @@ import 'package:flutter/material.dart';
 
 import 'custom_word_form.dart';
 
-enum _WordFilter {
+enum DictionaryFilter {
+  learning,
+  learned,
   recent,
   difficult,
   favorites,
   personal;
 
   String label(AppStrings strings) => switch (this) {
+    learning => strings.studyingWords,
+    learned => strings.learned,
     recent => strings.recentWords,
     difficult => strings.oftenMissed,
     favorites => strings.favorites,
@@ -32,6 +36,7 @@ enum _WordFilter {
   };
 
   String emptyMessage(AppStrings strings) => switch (this) {
+    learning || learned => strings.noWordsInGroup,
     recent => strings.noRecentWords,
     difficult => strings.noDifficultWords,
     favorites => strings.noFavorites,
@@ -54,6 +59,9 @@ class DictionaryScreen extends StatefulWidget {
     this.onPlayCustom,
     this.onWordSets,
     this.onConfusions,
+    this.initialFilter = DictionaryFilter.recent,
+    this.learning,
+    this.learned,
     super.key,
   });
 
@@ -69,6 +77,9 @@ class DictionaryScreen extends StatefulWidget {
   final FutureOr<void> Function()? onPlayCustom;
   final Future<void> Function()? onWordSets;
   final VoidCallback? onConfusions;
+  final DictionaryFilter initialFilter;
+  final Set<String>? learning;
+  final Set<String>? learned;
   final Map<String, String> gameTitles;
 
   @override
@@ -79,7 +90,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
   late Future<List<DictionaryEntry>> _entries = _load();
   Set<String> _favorites = {};
   Set<String> _customIds = {};
-  _WordFilter _filter = _WordFilter.recent;
+  late DictionaryFilter _filter = widget.initialFilter;
   bool _saving = false;
 
   Future<List<DictionaryEntry>> _load() async {
@@ -90,6 +101,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
       items: widget.items,
       level: widget.level,
       customWords: personal,
+      trackedIds: {...?widget.learning, ...?widget.learned, ..._favorites},
       answers: await widget.answers.all(),
     );
   }
@@ -110,7 +122,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
     if (!mounted || saved != true) return;
     widget.onCustomWordsChanged?.call();
     setState(() {
-      _filter = _WordFilter.personal;
+      _filter = DictionaryFilter.personal;
       _entries = _load();
     });
   }
@@ -172,12 +184,16 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
               entries
                   ?.where(
                     (entry) => switch (_filter) {
-                      _WordFilter.recent => entry.attempts.isNotEmpty,
-                      _WordFilter.difficult => entry.isDifficult,
-                      _WordFilter.favorites => _favorites.contains(
+                      DictionaryFilter.learning =>
+                        widget.learning?.contains(entry.word.id) ?? false,
+                      DictionaryFilter.learned =>
+                        widget.learned?.contains(entry.word.id) ?? false,
+                      DictionaryFilter.recent => entry.attempts.isNotEmpty,
+                      DictionaryFilter.difficult => entry.isDifficult,
+                      DictionaryFilter.favorites => _favorites.contains(
                         entry.word.id,
                       ),
-                      _WordFilter.personal => _customIds.contains(
+                      DictionaryFilter.personal => _customIds.contains(
                         entry.word.id,
                       ),
                     },
@@ -232,10 +248,16 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                         spacing: 8,
                         runSpacing: 4,
                         children: [
-                          for (final filter in _WordFilter.values.where(
-                            (filter) =>
-                                filter != _WordFilter.personal ||
+                          for (final filter in DictionaryFilter.values.where(
+                            (filter) => switch (filter) {
+                              DictionaryFilter.learning =>
+                                widget.learning != null,
+                              DictionaryFilter.learned =>
+                                widget.learned != null,
+                              DictionaryFilter.personal =>
                                 widget.customWords != null,
+                              _ => true,
+                            },
                           ))
                             ChoiceChip(
                               label: Text(filter.label(context.strings)),
@@ -247,7 +269,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                             ),
                         ],
                       ),
-                      if (_filter == _WordFilter.personal &&
+                      if (_filter == DictionaryFilter.personal &&
                           _customIds.isNotEmpty &&
                           widget.onPlayCustom != null) ...[
                         const SizedBox(height: 12),
