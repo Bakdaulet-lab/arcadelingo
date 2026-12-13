@@ -4,7 +4,7 @@ import 'package:arcadelingo/app/app_views.dart';
 import 'package:arcadelingo/app/courses.dart';
 import 'package:arcadelingo/app/games.dart';
 import 'package:arcadelingo/data/settings/settings_prefs_store.dart';
-import 'package:arcadelingo/data/words/words_seed_loader.dart';
+import 'package:arcadelingo/data/words/course_seed_catalogue.dart';
 import 'package:arcadelingo/domain/core/result.dart';
 import 'package:arcadelingo/domain/kitchen/kitchen_shift.dart';
 import 'package:arcadelingo/domain/review/review_contract.dart';
@@ -28,6 +28,18 @@ final _courses = [
   ...StudyCourse.kazakhCourses,
   ...StudyCourse.germanCourses,
   ...StudyCourse.multilingualCourses,
+  ...StudyCourse.turkishSourceCourses,
+  for (final course in StudyCourse.allCourses)
+    if (const {
+      'de-ja',
+      'fr-ru',
+      'zh-fr',
+      'ar-kk',
+      'ja-zh',
+      'ko-tr',
+      'en-ru',
+    }.contains(course.id))
+      course,
 ];
 const _languages = [
   InterfaceLanguage.russian,
@@ -50,14 +62,10 @@ void main() {
   late Map<StudyCourse, List<ReviewItem>> catalogues;
   setUpAll(() async {
     await loadBundledFonts();
+    final catalogue = CourseSeedCatalogue();
     catalogues = {
-      for (final course in StudyCourse.kazakhCourses)
-        course: (await loadKazakhSeed(course) as Ok<List<ReviewItem>>).value,
-      for (final course in StudyCourse.germanCourses)
-        course: (await loadGermanSeed(course) as Ok<List<ReviewItem>>).value,
-      for (final course in StudyCourse.multilingualCourses)
-        course:
-            (await loadMultilingualSeed(course) as Ok<List<ReviewItem>>).value,
+      for (final course in _courses)
+        course: (await catalogue.load(course) as Ok<List<ReviewItem>>).value,
     };
   });
 
@@ -101,7 +109,10 @@ void main() {
 
   for (final (index, course) in _courses.indexed) {
     final language = _languages[index % _languages.length];
-    for (final level in CefrLevel.values.take(5)) {
+    final fromTurkish = course.translationLanguage == 'tr';
+    final hasC2 = course.id == 'tr-en';
+    final levels = hasC2 ? CefrLevel.values : CefrLevel.values.take(5);
+    for (final level in levels) {
       testWidgets(
         '${course.id} ${level.name} routes its own words into arcade games',
         (tester) async {
@@ -185,7 +196,10 @@ void main() {
             (settings.load() as Ok<AppSettings>).value.interfaceLanguage,
             language,
           );
-          expect(find.widgetWithText(ChoiceChip, 'C2'), findsNothing);
+          expect(
+            find.widgetWithText(ChoiceChip, 'C2'),
+            hasC2 ? findsOneWidget : findsNothing,
+          );
           expect(
             tester
                 .widget<ChoiceChip>(
@@ -200,7 +214,7 @@ void main() {
           ];
           // Open every game at C1 and rotate through the registry for A1–B2.
           final entries =
-              level == CefrLevel.c1
+              level == CefrLevel.c1 || (fromTurkish && level == CefrLevel.a1)
                   ? games
                   : [games[(level.index + index) % games.length]];
           for (final entry in entries) {

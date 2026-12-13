@@ -117,6 +117,16 @@ Arcade Japanese создан на основе [Noto Sans JP](https://github.com
 
 Словарь, переводы и варианты ответов составлены для ArcadeLingo. Уровни отражают учебную последовательность приложения. Справочные материалы — [Güncel Türkçe Sözlük](https://sozluk.gov.tr/) и [правила орфографии](https://tdk.gov.tr/icerik/yazim-kurallari/duzeltme-isareti/) Института турецкого языка, а также [Yedi İklim Türkçe](https://yee.org.tr/_next/yayinlar/yedi-iklim-turkce-seti) Института Юнуса Эмре.
 
+## Курсы с турецким языком перевода
+
+Словари используют материалы других курсов ArcadeLingo. Каждый доступный уровень содержит 500 слов и выражений. Для английского доступен также C2. При подготовке новых переводов использованы [Argos Translate](https://www.argosopentech.com/argospm/index/) и [OPUS-MT English → Turkish](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-tr) Helsinki-NLP под CC BY 4.0. Для локальной проверки OPUS-MT использовано преобразование весов в [ONNX int8](https://huggingface.co/khabouss/opus-mt-tc-big-en-tr-onnx).
+
+Игровые ответы берутся из проверенных на формат словарей соответствующего уровня. В приложение входят готовые карточки, а переводческие модели использовались при подготовке.
+
+## Направления между всеми языками
+
+Общий офлайн-словарь расширяет существующие курсы и используется для новых направлений. Для новых соответствий использованы карточки ArcadeLingo, локальные модели из [каталога Argos Translate](https://www.argosopentech.com/argospm/index/) и выборочная вычитка. Для новых чтений использованы [pypinyin](https://github.com/mozillazg/python-pinyin) и [pykakasi](https://github.com/miurahr/pykakasi). Приложение загружает только готовые словарные записи.
+
 ## Звуковые эффекты «Ниндзя-слэша»
 
 - **Автор:** Kenney (Kenney Vleugels).

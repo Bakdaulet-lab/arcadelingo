@@ -26,6 +26,7 @@ List<DictionaryEntry> buildPersonalDictionary({
   required CefrLevel level,
   required List<AnswerRecord> answers,
   Iterable<Word> customWords = const [],
+  Iterable<String> trackedIds = const [],
 }) {
   final personal = customWords.where((word) => word.level == level).toList();
   final words = {
@@ -39,10 +40,16 @@ List<DictionaryEntry> buildPersonalDictionary({
       history.putIfAbsent(answer.wordId, () => []).add(answer);
     }
   }
+  final extraIds =
+      trackedIds.toSet()
+        ..removeAll(history.keys)
+        ..removeAll(personal.map((word) => word.id));
   return List.unmodifiable([
     for (final entry in history.entries)
       DictionaryEntry._(words[entry.key]!, entry.value),
     for (final word in personal)
       if (!history.containsKey(word.id)) DictionaryEntry._(word, const []),
+    for (final id in extraIds)
+      if (words[id] case final word?) DictionaryEntry._(word, const []),
   ]);
 }

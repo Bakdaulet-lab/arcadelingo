@@ -125,6 +125,27 @@ Future<Result<List<ReviewItem>>> loadMultilingualSeed(
   AssetBundle? bundle,
 }) => _loadTargetLanguageSeed(course, StudyCourse.multilingualCourses, bundle);
 
+/// The Turkish-source catalogue shares the app's standard leveled seed format.
+Future<Result<List<ReviewItem>>> loadTurkishSourceSeed(
+  StudyCourse course, {
+  AssetBundle? bundle,
+}) {
+  final study = course.studyLanguage;
+  if (course.id != 'tr-$study' ||
+      course.translationLanguage != 'tr' ||
+      !StudyCourse.turkishSourceLanguages.contains(study)) {
+    return Future.value(
+      Err(Failure('Неизвестное направление с турецкого: ${course.id}')),
+    );
+  }
+  final sources = [
+    for (final level in CefrLevel.values)
+      if (level != CefrLevel.c2 || study == 'en')
+        ('assets/words_from_turkish/$study-${level.name}.json', level),
+  ];
+  return _loadLeveledSeed(sources, bundle);
+}
+
 Future<Result<List<ReviewItem>>> _loadTargetLanguageSeed(
   StudyCourse course,
   List<StudyCourse> available,

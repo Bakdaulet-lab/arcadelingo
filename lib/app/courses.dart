@@ -1,3 +1,4 @@
+import 'package:arcadelingo/domain/core/result.dart';
 import 'package:arcadelingo/domain/ports/answer_log.dart';
 import 'package:arcadelingo/domain/ports/card_report_store.dart';
 import 'package:arcadelingo/domain/ports/card_store.dart';
@@ -11,6 +12,19 @@ import 'package:arcadelingo/domain/ports/word_sets_store.dart';
 import 'package:arcadelingo/domain/ports/word_speech.dart';
 import 'package:arcadelingo/domain/review/review_contract.dart';
 import 'package:arcadelingo/domain/review/study_course.dart';
+
+/// Метаданных достаточно для выбора. Словарь открывается при подтверждении.
+class CourseCatalogue {
+  const CourseCatalogue({
+    required this.courses,
+    required this.levelsFor,
+    required this.open,
+  });
+
+  final List<StudyCourse> courses;
+  final List<CefrLevel> Function(StudyCourse) levelsFor;
+  final Future<Result<CourseDeck>> Function(StudyCourse) open;
+}
 
 /// Готовый курс со своим словарём и собственным прогрессом.
 class CourseDeck {

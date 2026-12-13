@@ -18,6 +18,7 @@ class DeviceWordSpeech implements WordSpeech {
   _Request? _speaking;
   Future<void> _commands = Future.value();
   String? _voiceLanguage;
+  String? _androidEngine;
   int _pendingAndroidStops = 0;
   final _sinceAndroidStop = Stopwatch();
 
@@ -74,17 +75,10 @@ class DeviceWordSpeech implements WordSpeech {
       await _stopEngine();
       if (!_current(request)) return;
       if (_voiceLanguage != request.language) {
-        final voices = await tts.getVoices.timeout(_commandTimeout);
-        if (!_current(request)) return;
-        final voice = _localVoice(voices, request.language);
-        if (voice == null) {
-          request.finish(SpeechResult.unavailable);
-          return;
-        }
         _voiceLanguage = null;
-        final selected = await tts.setVoice(voice).timeout(_commandTimeout);
+        final selected = await _selectVoice(tts, request);
         if (!_current(request)) return;
-        if (selected != 1) {
+        if (!selected) {
           request.finish(SpeechResult.unavailable);
           return;
         }
@@ -158,6 +152,7 @@ class DeviceWordSpeech implements WordSpeech {
           0 when request.ambiguousCancel => SpeechResult.cancelled,
           _ => SpeechResult.failed,
         };
+        if (outcome == SpeechResult.failed) _voiceLanguage = null;
         request.finish(outcome);
       }
     } on MissingPluginException {
@@ -191,8 +186,46 @@ class DeviceWordSpeech implements WordSpeech {
     }
   }
 
-  Map<String, String>? _localVoice(Object? rawVoices, String language) {
-    if (rawVoices is! List) return null;
+  Future<bool> _selectVoice(FlutterTts tts, _Request request) async {
+    if (await _selectFromCurrentEngine(tts, request)) return true;
+    if (_platform != TargetPlatform.android || !_current(request)) return false;
+
+    final engines = await tts.getEngines.timeout(_commandTimeout);
+    if (!_current(request) || engines is! List) return false;
+    final defaultEngine = await tts.getDefaultEngine.timeout(_commandTimeout);
+    if (defaultEngine is String) _androidEngine ??= defaultEngine;
+    final candidates =
+        engines.whereType<String>().toSet()..remove(_androidEngine);
+    for (final engine in candidates) {
+      if (!_current(request)) return false;
+      _androidEngine = engine;
+      try {
+        // FlutterTts finishes this Future after initialization and returns no value.
+        await tts.setEngine(engine).timeout(_commandTimeout);
+        if (_current(request) && await _selectFromCurrentEngine(tts, request)) {
+          return true;
+        }
+      } on PlatformException {
+        // An optional engine can be disabled or unable to initialize.
+      }
+    }
+    return false;
+  }
+
+  Future<bool> _selectFromCurrentEngine(
+    FlutterTts tts,
+    _Request request,
+  ) async {
+    final rawVoices = await tts.getVoices.timeout(_commandTimeout);
+    for (final voice in _localVoices(rawVoices, request.language)) {
+      if (!_current(request)) return false;
+      if (await tts.setVoice(voice).timeout(_commandTimeout) == 1) return true;
+    }
+    return false;
+  }
+
+  List<Map<String, String>> _localVoices(Object? rawVoices, String language) {
+    if (rawVoices is! List) return const [];
     final voices = <Map<String, String>>[];
     for (final raw in rawVoices) {
       if (raw is! Map) continue;
@@ -200,16 +233,15 @@ class DeviceWordSpeech implements WordSpeech {
       final locale = raw['locale'];
       if (name is! String || name.isEmpty || locale is! String) continue;
       final tag = _normalizeTag(locale);
+      final subtags = tag.split('-');
       if (language == 'zh') {
         // Some native engines file Cantonese under zh-HK rather than yue.
-        if (tag.endsWith('-hk') || tag.endsWith('-mo')) continue;
-        if (tag != 'zh' &&
-            !tag.startsWith('zh-') &&
-            tag != 'cmn' &&
-            !tag.startsWith('cmn-')) {
+        if (subtags.any(const {'hk', 'mo', 'yue'}.contains) ||
+            !const {'zh', 'cmn'}.contains(subtags.first)) {
           continue;
         }
-      } else if (tag != language && !tag.startsWith('$language-')) {
+      } else if (subtags.first != language &&
+          _languageAliases[subtags.first] != language) {
         continue;
       }
       if (_platform == TargetPlatform.android) {
@@ -227,16 +259,32 @@ class DeviceWordSpeech implements WordSpeech {
     voices.sort(
       (a, b) => _priority(a['locale']!).compareTo(_priority(b['locale']!)),
     );
-    return voices.isEmpty ? null : voices.first;
+    return voices;
   }
 
+  static const _languageAliases = {
+    'eng': 'en',
+    'rus': 'ru',
+    'spa': 'es',
+    'kaz': 'kk',
+    'deu': 'de',
+    'ger': 'de',
+    'fra': 'fr',
+    'fre': 'fr',
+    'ara': 'ar',
+    'kor': 'ko',
+    'jpn': 'ja',
+    'tur': 'tr',
+  };
+
   String _normalizeTag(String locale) =>
-      locale.toLowerCase().replaceAll('_', '-');
+      locale.trim().toLowerCase().replaceAll('_', '-');
 
   int _priority(String locale) => switch (_normalizeTag(locale)) {
     'en-us' ||
     'es-es' ||
     'ru-ru' ||
+    'kk-kz' ||
     'de-de' ||
     'fr-fr' ||
     'ko-kr' ||
@@ -245,6 +293,7 @@ class DeviceWordSpeech implements WordSpeech {
     'ar-sa' ||
     'zh-cn' ||
     'zh-hans-cn' ||
+    'cmn-hans-cn' ||
     'cmn-cn' => 0,
     'en-gb' ||
     'es-mx' ||

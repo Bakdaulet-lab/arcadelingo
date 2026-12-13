@@ -32,6 +32,7 @@ import 'package:arcadelingo/app/phrase_lesson.dart';
 import 'package:arcadelingo/app/progress_view.dart';
 import 'package:arcadelingo/app/round_card_reports.dart';
 import 'package:arcadelingo/app/settings_view.dart';
+import 'package:arcadelingo/app/simple_home.dart';
 import 'package:arcadelingo/app/story_game.dart';
 import 'package:arcadelingo/app/story_views.dart';
 import 'package:arcadelingo/app/word_sets_view.dart';
@@ -49,6 +50,7 @@ import 'package:arcadelingo/domain/ports/challenge_records.dart';
 import 'package:arcadelingo/domain/ports/sounds.dart';
 import 'package:arcadelingo/domain/ports/word_sets_store.dart';
 import 'package:arcadelingo/domain/ports/word_speech.dart';
+import 'package:arcadelingo/domain/progress/word_progress.dart';
 import 'package:arcadelingo/domain/reminders/reminder_policy.dart';
 import 'package:arcadelingo/domain/review/review_contract.dart';
 import 'package:arcadelingo/domain/review/study_course.dart';
@@ -90,6 +92,7 @@ class WordarcadeApp extends StatefulWidget {
     this.now = DateTime.now,
     this.games = wordarcadeGames,
     this.additionalDecks = const [],
+    this.catalogue,
     this.followSystemLocale = false,
   });
 
@@ -103,6 +106,7 @@ class WordarcadeApp extends StatefulWidget {
   /// тест подменяет список, чтобы проверить подключение второй игры.
   final List<GameEntry> games;
   final List<CourseDeck> additionalDecks;
+  final CourseCatalogue? catalogue;
   final bool followSystemLocale;
 
   @override
@@ -113,6 +117,7 @@ class _WordarcadeAppState extends State<WordarcadeApp>
     with WidgetsBindingObserver {
   late AppSettings _preferences = _readPreferences();
   Future<void> _courseWrite = Future.value();
+  CourseDeck? _openedDeck;
   // Deck contents stay fixed between loads. Personal words can change at any
   // time and are checked separately for levels missing from the built-in deck.
   final _seedLevels = Expando<Set<CefrLevel>>();
@@ -159,11 +164,30 @@ class _WordarcadeAppState extends State<WordarcadeApp>
   Future<bool> _saveCourse(StudyCourse course, CefrLevel level) {
     final result = _courseWrite.then((_) async {
       if (!mounted) return false;
+      CourseDeck? opened;
+      final catalogue = widget.catalogue;
+      if (catalogue != null &&
+          course.id != StudyCourse.englishFromRussianId &&
+          course.id != _openedDeck?.course.id &&
+          !widget.additionalDecks.any((deck) => deck.course.id == course.id)) {
+        final loaded = await catalogue.open(course);
+        if (loaded is! Ok<CourseDeck> ||
+            loaded.value.items.isEmpty ||
+            !mounted) {
+          return false;
+        }
+        opened = loaded.value;
+      }
       final store = widget.ports.settings;
       final current = store == null ? _preferences : _readPreferences();
       final next = current.selectCourseLevel(course.id, level);
       if (store != null && !await store.save(next)) return false;
-      if (mounted) setState(() => _preferences = next);
+      if (mounted) {
+        setState(() {
+          if (opened != null) _openedDeck = opened;
+          _preferences = next;
+        });
+      }
       return true;
     });
     _courseWrite = result.then<void>((_) {});
@@ -173,15 +197,15 @@ class _WordarcadeAppState extends State<WordarcadeApp>
   @override
   Widget build(BuildContext context) {
     final language = _resolveLanguage(_preferences.interfaceLanguage);
-    final extras = widget.additionalDecks.where(
-      (deck) =>
-          deck.course.id != StudyCourse.englishFromRussianId &&
-          deck.items.isNotEmpty,
-    );
-    final deck =
-        extras
-            .where((deck) => deck.course.id == _preferences.courseId)
-            .firstOrNull;
+    final extras = {
+      if (_openedDeck case final opened?) opened.course.id: opened,
+      for (final deck in widget.additionalDecks)
+        if (deck.course.id != StudyCourse.englishFromRussianId &&
+            deck.items.isNotEmpty)
+          deck.course.id: deck,
+    };
+    final deck = extras[_preferences.courseId];
+    final catalogue = widget.catalogue;
     final paper = _preferences.theme == AppTheme.light;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return MaterialApp(
@@ -224,12 +248,20 @@ class _WordarcadeAppState extends State<WordarcadeApp>
           games: widget.games,
           course: deck?.course ?? StudyCourse.englishFromRussian,
           courses: [
-            StudyCourse.englishFromRussian,
-            for (final extra in extras) extra.course,
+            ...{
+              StudyCourse.englishFromRussianId: StudyCourse.englishFromRussian,
+              if (catalogue != null)
+                for (final course in catalogue.courses) course.id: course,
+              for (final extra in extras.values) extra.course.id: extra.course,
+            }.values,
           ],
           levelsFor: (course) {
-            final extra =
-                extras.where((d) => d.course.id == course.id).firstOrNull;
+            final extra = extras[course.id];
+            if (extra == null &&
+                catalogue != null &&
+                course.id != StudyCourse.englishFromRussianId) {
+              return catalogue.levelsFor(course);
+            }
             final items = extra?.items ?? value;
             final custom =
                 extra == null ? widget.ports.customWords : extra.customWords;
@@ -244,6 +276,7 @@ class _WordarcadeAppState extends State<WordarcadeApp>
                   level,
             ];
           },
+          tabbedNavigation: catalogue != null,
           preferences: _preferences,
           saveCourse: _saveCourse,
           onPreferencesChanged: _reloadPreferences,
@@ -266,6 +299,7 @@ class HomeScreen extends StatefulWidget {
     this.course = StudyCourse.englishFromRussian,
     this.courses = const [StudyCourse.englishFromRussian],
     this.levelsFor,
+    this.tabbedNavigation = false,
     this.preferences = AppSettings.defaults,
     this.saveCourse,
     this.onPreferencesChanged,
@@ -286,6 +320,7 @@ class HomeScreen extends StatefulWidget {
   final StudyCourse course;
   final List<StudyCourse> courses;
   final List<CefrLevel> Function(StudyCourse)? levelsFor;
+  final bool tabbedNavigation;
   final AppSettings preferences;
   final Future<bool> Function(StudyCourse, CefrLevel)? saveCourse;
   final VoidCallback? onPreferencesChanged;
@@ -694,74 +729,106 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final material = widget.ports.familiarMaterial;
     final homePlan = material == null ? null : _wordPlanForHome();
     final known = homePlan?.hasKnownWords ?? false;
-    return failure == null
-        ? PlayView(
-          onPlay: _hasWordsForLevel ? _start : null,
-          playLabel: known ? context.strings.playFamiliar() : null,
-          learnLabel:
-              known
-                  ? context.strings.learnMore(homePlan!.nextWords.length)
-                  : null,
-          onLearn:
-              _hasWordsForLevel &&
-                      !_preparingLearning &&
-                      (material == null ||
-                          (known && homePlan!.nextWords.isNotEmpty))
-                  ? () => _start(learning: true)
-                  : null,
-          onChallenge:
-              _hasWordsForLevel &&
-                      !_preparingLearning &&
-                      widget.games.isNotEmpty &&
-                      _selectedGame.challenge != null &&
-                      (widget.ports.challengeRecords != null ||
-                          _selectedGame.challenge == ArcadeChallenge.continuous)
-                  ? _openChallenge
-                  : null,
-          onProgress: _openProgress,
-          onStories: _stories.isEmpty ? null : _openStories,
-          onOrderKitchen:
-              kitchenAvailableFor(widget.course, _selectedLevel)
-                  ? _openKitchen
-                  : null,
-          onCandyDelivery:
-              _hasWordsForLevel &&
-                      candyAvailableFor(widget.course, _selectedLevel)
-                  ? _openCandyDelivery
-                  : null,
-          onRecall: _hasWordsForLevel ? _openRecall : null,
-          onDailyWord:
-              widget.ports.dailyWord != null &&
-                      widget.items.any(
-                        (item) => item.word.level == _selectedLevel,
-                      )
-                  ? _openDailyWord
-                  : null,
-          onListening:
-              _hasWordsForLevel && fallingWords != null
-                  ? () => _start(chosenGame: fallingWords, listeningMode: true)
-                  : null,
-          onSettings: _openSettings,
-          onSources: _openSources,
-          ritual: _ritual,
-          week: _week,
-          games: widget.games,
-          selectedGameId: widget.games.isEmpty ? null : _selectedGame.id,
-          onGameSelected: _selectGame,
-          selectedLevel: _selectedLevel,
-          levels:
-              widget.course.id == StudyCourse.englishFromRussianId
-                  ? CefrLevel.values
-                  : _availableLevels,
-          onLevelSelected: _selectLevel,
-          course: widget.course,
-          onCourseSelected: widget.saveCourse == null ? null : _openCourses,
-        )
-        : StateErrorView(message: failure.message, onReset: _reset);
+    if (failure != null) {
+      return StateErrorView(message: failure.message, onReset: _reset);
+    }
+    final actions = PlayView(
+      onPlay: _hasWordsForLevel ? _start : null,
+      playLabel: known ? context.strings.playFamiliar() : null,
+      learnLabel:
+          known ? context.strings.learnMore(homePlan!.nextWords.length) : null,
+      onLearn:
+          _hasWordsForLevel &&
+                  !_preparingLearning &&
+                  (material == null ||
+                      (known && homePlan!.nextWords.isNotEmpty))
+              ? () => _start(learning: true)
+              : null,
+      onChallenge:
+          _hasWordsForLevel &&
+                  !_preparingLearning &&
+                  widget.games.isNotEmpty &&
+                  _selectedGame.challenge != null &&
+                  (widget.ports.challengeRecords != null ||
+                      _selectedGame.challenge == ArcadeChallenge.continuous)
+              ? _openChallenge
+              : null,
+      onProgress: _openProgress,
+      onStories: _stories.isEmpty ? null : _openStories,
+      onOrderKitchen:
+          kitchenAvailableFor(widget.course, _selectedLevel)
+              ? _openKitchen
+              : null,
+      onCandyDelivery:
+          _hasWordsForLevel && candyAvailableFor(widget.course, _selectedLevel)
+              ? _openCandyDelivery
+              : null,
+      onRecall: _hasWordsForLevel ? _openRecall : null,
+      onDailyWord:
+          widget.ports.dailyWord != null &&
+                  widget.items.any((item) => item.word.level == _selectedLevel)
+              ? _openDailyWord
+              : null,
+      onListening:
+          _hasWordsForLevel && fallingWords != null
+              ? () => _start(chosenGame: fallingWords, listeningMode: true)
+              : null,
+      onSettings: _openSettings,
+      onSources: _openSources,
+      ritual: _ritual,
+      week: _week,
+      games: widget.games,
+      selectedGameId: widget.games.isEmpty ? null : _selectedGame.id,
+      onGameSelected: _selectGame,
+      selectedLevel: _selectedLevel,
+      levels:
+          widget.course.id == StudyCourse.englishFromRussianId
+              ? CefrLevel.values
+              : _availableLevels,
+      onLevelSelected: _selectLevel,
+      course: widget.course,
+      onCourseSelected: widget.saveCourse == null ? null : _openCourses,
+    );
+    if (!widget.tabbedNavigation || widget.games.isEmpty) return actions;
+    final progress = _levelProgress();
+    final due = progress.due;
+    final fresh = homePlan?.nextWords.length ?? 0;
+    final continueLearning =
+        due.isEmpty && fresh > 0 && _todayCount < SimpleHome.goal;
+    return SimpleHome(
+      actions: actions,
+      game: _selectedGame,
+      todayCount: _todayCount,
+      newCount: fresh,
+      dueCount: due.length,
+      learnedCount: progress.learned.length,
+      learningCount: progress.learning.length,
+      hasKnown: known,
+      onContinue: () => _start(learning: continueLearning, reviewIds: due),
+      onNew: () => _start(learning: true),
+      onReview: () => _start(reviewIds: due),
+      onGame: (game) {
+        _selectGame(game.id);
+        _start(chosenGame: game);
+      },
+      onMode: (game) {
+        _selectGame(game.id);
+        unawaited(_openChallenge());
+      },
+      hasRecords: widget.ports.challengeRecords != null,
+      onTheme: widget.ports.settings == null ? null : _toggleTheme,
+      onDictionary: widget.ports.favorites == null ? null : _openDictionary,
+      showPersonal: widget.ports.customWords != null,
+      onConfusions: () => _openConfusedWords(_selectedLevel),
+      onSets:
+          widget.ports.wordSets == null
+              ? null
+              : () => _openWordSets(widget.ports.wordSets!),
+    );
   }
 
   Future<void> _openCourses() async {
-    if (_selectingCourse) return;
+    if (_selectingCourse || _changingTheme) return;
     _selectingCourse = true;
     try {
       if (_pendingLevel != null) await _pendingLevel;
@@ -784,6 +851,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _selectedLevel != selected.level) {
         setState(() {
           _selectedLevel = selected.level;
+          _todayCount = 0;
+          _selectedGameId = null;
+          unawaited(_readToday());
           _loadStories();
         });
       }
@@ -835,55 +905,116 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 onDictionary:
                     favorites == null
                         ? null
-                        : () {
-                          unawaited(
-                            navigator.push(
-                              MaterialPageRoute<void>(
-                                builder:
-                                    (context) => DictionaryScreen(
-                                      onConfusions:
-                                          () => _openConfusedWords(
-                                            _selectedLevel,
-                                          ),
-                                      onWordSets: switch (widget
-                                          .ports
-                                          .wordSets) {
-                                        final store? =>
-                                          () => _openWordSets(store),
-                                        null => null,
-                                      },
-                                      items: widget.items,
-                                      level: _selectedLevel,
-                                      course: widget.course,
-                                      customWords: widget.ports.customWords,
-                                      onCustomWordsChanged:
-                                          () => setState(() {}),
-                                      onPlayCustom:
-                                          widget.games.isEmpty
-                                              ? null
-                                              : _chooseCustomGame,
-                                      answers: widget.ports.answers,
-                                      favorites: favorites,
-                                      speech: widget.ports.speech,
-                                      studyLanguage:
-                                          widget.course.studyLanguage,
-                                      gameTitles: {
-                                        'active_recall':
-                                            context.strings.activeRecall,
-                                        for (final game in widget.games)
-                                          game.id: game.titleFor(
-                                            context.strings,
-                                          ),
-                                      },
-                                    ),
-                              ),
-                            ),
-                          );
-                        },
+                        : () => _openDictionary(DictionaryFilter.recent),
               ),
         ),
       ),
     );
+  }
+
+  void _openDictionary(DictionaryFilter filter) {
+    final favorites = widget.ports.favorites;
+    if (favorites == null) return;
+    final level = _selectedLevel;
+    final sets = widget.ports.wordSets;
+    final progress = widget.tabbedNavigation ? _levelProgress() : null;
+    unawaited(
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder:
+              (context) => DictionaryScreen(
+                initialFilter: filter,
+                learning: progress?.learning,
+                learned: progress?.learned,
+                onConfusions: () => _openConfusedWords(level),
+                onWordSets: sets == null ? null : () => _openWordSets(sets),
+                items: widget.items,
+                level: level,
+                course: widget.course,
+                customWords: widget.ports.customWords,
+                onCustomWordsChanged: () => setState(() {}),
+                onPlayCustom: widget.games.isEmpty ? null : _chooseCustomGame,
+                answers: widget.ports.answers,
+                favorites: favorites,
+                speech: widget.ports.speech,
+                studyLanguage: widget.course.studyLanguage,
+                gameTitles: {
+                  'active_recall': context.strings.activeRecall,
+                  for (final game in widget.games)
+                    game.id: game.titleFor(context.strings),
+                },
+              ),
+        ),
+      ),
+    );
+  }
+
+  bool _changingTheme = false;
+
+  Future<void> _toggleTheme() async {
+    if (_changingTheme || _selectingCourse) return;
+    _changingTheme = true;
+    try {
+      final current = widget.preferences;
+      final next =
+          current.theme == AppTheme.dark ? AppTheme.light : AppTheme.dark;
+      if (!await _applySettings(current.copyWith(theme: next)) && mounted) {
+        _showCourseSaveError();
+      }
+    } finally {
+      _changingTheme = false;
+    }
+  }
+
+  int _todayCount = 0;
+  int _historyRequest = 0;
+
+  Future<void> _readToday() async {
+    if (!widget.tabbedNavigation) return;
+    final request = ++_historyRequest;
+    final level = _selectedLevel;
+    final today = StreakDay.of(widget.now());
+    final ids = _dictionaryVocabulary(level).map((word) => word.id).toSet();
+    final answers = await widget.ports.answers.all();
+    if (!mounted || request != _historyRequest || level != _selectedLevel) {
+      return;
+    }
+    final played = <String>{};
+    String? last;
+    for (final answer in answers.reversed) {
+      if (!ids.contains(answer.wordId)) continue;
+      if (answer.localDay == today) played.add(answer.wordId);
+      if (last == null &&
+          widget.games.any((game) => game.id == answer.gameId)) {
+        last = answer.gameId;
+      }
+    }
+    setState(() {
+      _todayCount = played.length;
+      _selectedGameId ??= last;
+    });
+  }
+
+  ({Set<String> due, Set<String> learned, Set<String> learning})
+  _levelProgress() {
+    final cards = widget.ports.cards.load();
+    final due = <String>{};
+    final learned = <String>{};
+    final learning = <String>{};
+    if (cards is Ok<Map<String, LeitnerCard>>) {
+      final now = widget.now();
+      for (final word in _dictionaryVocabulary(_selectedLevel)) {
+        final card = cards.value[word.id];
+        if (card == null) continue;
+        if (!card.due.isAfter(now)) due.add(word.id);
+        if (stageOf(card) == WordStage.learned) {
+          learned.add(word.id);
+        } else {
+          learning.add(word.id);
+        }
+      }
+    }
+    return (due: due, learned: learned, learning: learning);
   }
 
   Future<void> _openWordSets(WordSetsStore store) {
@@ -1140,6 +1271,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.course.id != widget.course.id) {
       _restoreLevel();
+      _todayCount = 0;
+      _selectedGameId = null;
       _stateFailure = null;
       _week = null;
       _refreshRitual();
@@ -1169,6 +1302,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// увидит экран ошибки. Падать при входе в приложение, до того как он о
   /// чём-либо попросил, было бы хуже.
   void _refreshRitual() {
+    unawaited(_readToday());
     final today = StreakDay.of(widget.now());
     _ritualDay = today;
     final state = switch (widget.ports.streaks.load()) {
@@ -1434,6 +1568,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     bool learning = false,
     bool listeningMode = false,
     bool continuous = false,
+    Set<String> reviewIds = const {},
     GameEntry? chosenGame,
     CefrLevel? chosenLevel,
   }) {
@@ -1454,6 +1589,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         learning: learning,
         listeningMode: listeningMode,
         continuous: continuous,
+        reviewIds: reviewIds,
         practiceAll: listeningMode,
         game: game,
         level: level,
@@ -1478,6 +1614,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     required List<ReviewItem> vocabulary,
     required VoidCallback onReplay,
     bool learning = false,
+    Set<String> reviewIds = const {},
     bool practiceAll = false,
     bool listeningMode = false,
     bool continuous = false,
@@ -1530,6 +1667,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             setState(() => _preparingLearning = false);
             if (start != true) return;
           }
+      }
+    }
+    if (reviewIds.isNotEmpty) {
+      final due =
+          roundItems.where((item) => reviewIds.contains(item.word.id)).toList();
+      if (due.isNotEmpty) {
+        roundItems = due;
+        practiceAll = true;
       }
     }
     final mistakes = MistakeReviewObserver(level: level);

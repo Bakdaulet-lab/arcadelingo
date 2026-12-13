@@ -657,6 +657,51 @@ class AppStrings {
     kk: 'Сөздермен танысып, ойнау',
   );
   String get play => _text(en: 'Play', ru: 'Играть', es: 'Jugar', kk: 'Ойнау');
+  String get studyingWords => _text(
+    en: 'Learning',
+    ru: 'Изучаю',
+    es: 'En estudio',
+    kk: 'Үйреніп жүрмін',
+  );
+  String get noWordsInGroup => _text(
+    en: 'No words here yet',
+    ru: 'Здесь пока нет слов',
+    es: 'Todavía no hay palabras aquí',
+    kk: 'Мұнда әзірге сөз жоқ',
+  );
+  String get homeTab =>
+      _text(en: 'Home', ru: 'Главная', es: 'Inicio', kk: 'Басты бет');
+  String get wordsTab =>
+      _text(en: 'Dictionary', ru: 'Словарь', es: 'Diccionario', kk: 'Сөздік');
+  String get profileTab =>
+      _text(en: 'Profile', ru: 'Профиль', es: 'Perfil', kk: 'Профиль');
+  String get homeToday =>
+      _text(en: 'Today', ru: 'Сегодня', es: 'Hoy', kk: 'Бүгін');
+  String get homeContinue => _text(
+    en: 'Continue',
+    ru: 'Продолжить',
+    es: 'Continuar',
+    kk: 'Жалғастыру',
+  );
+  String get homeNew => _text(
+    en: 'New words',
+    ru: 'Новые слова',
+    es: 'Palabras nuevas',
+    kk: 'Жаңа сөздер',
+  );
+  String get homeReview => _text(
+    en: 'Due for review',
+    ru: 'Пора повторить',
+    es: 'Para repasar',
+    kk: 'Қайталау уақыты',
+  );
+  String homeGoal(int count, int goal) => _text(
+    en: '$count of $goal words',
+    ru: '$count из $goal слов',
+    es: '$count de $goal palabras',
+    kk: 'Сөздер: $count / $goal',
+  );
+
   String get games =>
       _text(en: 'Games', ru: 'Игры', es: 'Juegos', kk: 'Ойындар');
   String get progress =>
@@ -1819,13 +1864,13 @@ class AppStrings {
     ),
     _ => _text(
       en:
-          'Speech is unavailable. Install a voice for the course language in your device’s text-to-speech settings.',
+          'Install a local voice for ${languageName(studyLanguage)} in your device’s text-to-speech settings.',
       ru:
-          'Озвучка недоступна. Установи голос для языка курса в настройках синтеза речи устройства.',
+          'Установи локальный голос для языка «${languageName(studyLanguage)}» в настройках синтеза речи устройства.',
       es:
-          'El audio no está disponible. Instala una voz en el idioma del curso en los ajustes de síntesis de voz del dispositivo.',
+          'Instala una voz local para ${languageName(studyLanguage).toLowerCase()} en los ajustes de síntesis de voz del dispositivo.',
       kk:
-          'Дыбыстау қолжетімсіз. Құрылғының мәтінді дыбыстау баптауларынан курс тіліне сәйкес дауысты орнат.',
+          'Құрылғының мәтінді дыбыстау баптауларынан «${languageName(studyLanguage)}» үшін жергілікті дауысты орнат.',
     ),
   };
   String get speechFailed => _text(
@@ -2091,6 +2136,13 @@ class AppStrings {
       'ru' => 'орысша',
       'es' => 'испанша',
       'kk' => 'қазақша',
+      'de' => 'немісше',
+      'fr' => 'французша',
+      'zh' => 'қытайша',
+      'ar' => 'арабша',
+      'ko' => 'корейше',
+      'ja' => 'жапонша',
+      'tr' => 'түрікше',
       _ => translation.toLowerCase(),
     };
     return _text(
